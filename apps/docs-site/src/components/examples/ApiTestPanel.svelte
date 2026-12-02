@@ -126,22 +126,22 @@
 		<span>value: <span data-testid="value-display">{value}</span></span>
 		<span>country: <span data-testid="country-display">{country ?? ''}</span></span>
 		<span>valid: <span data-testid="valid-display">{valid}</span></span>
-		<span
-			>validationError: <span data-testid="validation-error-display"
-				>{validationError ?? ''}</span
-			></span
-		>
+		<span>
+			validationError: <span data-testid="validation-error-display">
+				{validationError ?? ''}
+			</span>
+		</span>
 		{#if checkValidityResult !== null}
-			<span
-				>checkValidity: <span data-testid="check-validity-result"
-					>{checkValidityResult.valid}</span
-				></span
-			>
-			<span
-				>checkValidity error: <span data-testid="check-validity-error-result"
-					>{checkValidityResult.error ?? ''}</span
-				></span
-			>
+			<span>
+				checkValidity: <span data-testid="check-validity-result">
+					{checkValidityResult.valid}
+				</span>
+			</span>
+			<span>
+				checkValidity error: <span data-testid="check-validity-error-result">
+					{checkValidityResult.error ?? ''}
+				</span>
+			</span>
 		{/if}
 	</div>
 </div>

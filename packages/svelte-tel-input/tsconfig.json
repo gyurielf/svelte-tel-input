@@ -1,5 +1,5 @@
 {
-	"extends": "./.svelte-kit/tsconfig.json",
+	"extends": "$app/tsconfig",
 	"compilerOptions": {
 		"outDir": "dist",
 		"allowJs": true,
@@ -11,5 +11,6 @@
 		"sourceMap": true,
 		"strict": true
 	},
+	"include": ["src", "*"],
 	"exclude": ["src/tests"]
 }

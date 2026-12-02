@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { switchTab } from './helpers';
 
 /**
  * E2E tests for the `initialFormat` prop.
@@ -9,7 +10,7 @@ import { expect, test } from '@playwright/test';
  */
 
 async function openValidationTab(page: import('@playwright/test').Page) {
-	await page.getByRole('tab', { name: 'Validation' }).click();
+	await switchTab(page, 'Validation');
 	await expect(page.locator('select[id^="initialFormat-"]')).toBeVisible();
 }
 

@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
+import { switchTab } from './helpers';
 
 function panel(page: import('@playwright/test').Page) {
 	return page.getByTestId('api-test-panel');
 }
 
 async function enableRequiredInValidation(page: import('@playwright/test').Page) {
-	await page.getByRole('tab', { name: 'Validation' }).click();
+	await switchTab(page, 'Validation');
 	await page.locator('label:has(input[id^="required-"])').click();
-	await page.getByRole('tab', { name: 'API' }).click();
+	await switchTab(page, 'API');
 	await expect(page.getByTestId('bind-set-value-btn')).toBeVisible();
 }
 
@@ -16,7 +17,7 @@ test.describe('validationError binding', () => {
 		await page.goto('/playground');
 		await expect(page.locator('#states-button')).toBeEnabled({ timeout: 15000 });
 		await expect(page.getByTestId('tel-input')).toBeVisible();
-		await page.getByRole('tab', { name: 'API' }).click();
+		await switchTab(page, 'API');
 		await expect(page.getByTestId('bind-set-value-btn')).toBeVisible();
 	});
 
@@ -55,7 +56,7 @@ test.describe('api.checkValidity() returns { valid, error }', () => {
 	test.beforeEach(async ({ page }) => {
 		await page.goto('/playground');
 		await expect(page.locator('#states-button')).toBeEnabled({ timeout: 15000 });
-		await page.getByRole('tab', { name: 'API' }).click();
+		await switchTab(page, 'API');
 		await expect(page.getByTestId('bind-set-value-btn')).toBeVisible();
 	});
 
@@ -95,7 +96,7 @@ test.describe('allowedCountries option', () => {
 		await page.goto('/playground');
 		await expect(page.locator('#states-button')).toBeEnabled({ timeout: 15000 });
 		await expect(page.getByTestId('tel-input')).toBeVisible();
-		await page.getByRole('tab', { name: 'Validation' }).click();
+		await switchTab(page, 'Validation');
 		await expect(page.getByTestId('set-allowed-us-hu-btn')).toBeVisible();
 	});
 

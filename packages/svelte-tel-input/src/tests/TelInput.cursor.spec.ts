@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import TelInput from '$lib/components/input/TelInput.svelte';
+import TelInput from '#lib/components/input/TelInput.svelte';
 
 describe('TelInput - Cursor Positioning Integration Tests', () => {
 	const user = userEvent.setup();

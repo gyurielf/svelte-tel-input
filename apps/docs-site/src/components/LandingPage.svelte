@@ -149,8 +149,10 @@
 					{#each presets as p (p.value)}
 						<button
 							class="px-[0.65rem] py-[0.2rem] text-[0.8rem] rounded-full border border-[var(--sl-color-hairline)] bg-[var(--sl-color-bg-nav)] text-[var(--sl-color-text)] cursor-pointer transition-[background,border-color] duration-150 hover:bg-[var(--sl-color-bg-sidebar)] hover:border-[#7c3aed]"
-							onclick={() => (demoValue = p.value)}>{p.label}</button
+							onclick={() => (demoValue = p.value)}
 						>
+							{p.label}
+						</button>
 					{/each}
 				</div>
 			</div>
@@ -184,12 +186,13 @@
 					>
 						<span
 							class="text-[0.78rem] font-medium text-[var(--sl-color-gray-3)] font-mono shrink-0"
-							>value</span
 						>
+							value
+						</span>
 						<div class="flex items-center gap-2 min-w-0">
-							<code class="font-mono text-[0.85rem] text-[#a6e3a1] break-all"
-								>{demoValue || '—'}</code
-							>
+							<code class="font-mono text-[0.85rem] text-[#a6e3a1] break-all">
+								{demoValue || '—'}
+							</code>
 							<button
 								class="inline-flex items-center justify-center gap-[0.3rem] px-[0.4rem] py-[0.25rem] rounded-[0.35rem] border border-[var(--sl-color-hairline)] bg-transparent text-[var(--sl-color-gray-3)] cursor-pointer text-xs transition-[background,color] duration-150 hover:bg-[var(--sl-color-bg-sidebar)] hover:text-[var(--sl-color-text)] shrink-0"
 								aria-label="Copy E.164 value"
@@ -206,8 +209,9 @@
 										stroke-width="2"
 										stroke-linecap="round"
 										stroke-linejoin="round"
-										><polyline points="20 6 9 17 4 12" /></svg
 									>
+										<polyline points="20 6 9 17 4 12" />
+									</svg>
 								{:else}
 									<svg
 										xmlns="http://www.w3.org/2000/svg"
@@ -219,7 +223,8 @@
 										stroke-width="2"
 										stroke-linecap="round"
 										stroke-linejoin="round"
-										><rect
+									>
+										<rect
 											x="9"
 											y="9"
 											width="13"
@@ -228,8 +233,8 @@
 											ry="2"
 										/><path
 											d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
-										/></svg
-									>
+										/>
+									</svg>
 								{/if}
 							</button>
 						</div>
@@ -240,12 +245,14 @@
 					>
 						<span
 							class="text-[0.78rem] font-medium text-[var(--sl-color-gray-3)] font-mono shrink-0"
-							>country</span
 						>
+							country
+						</span>
 						<span class="text-sm text-[var(--sl-color-text)] flex items-center gap-1.5">
 							{#if demoCountry}
-								<span class="text-[1.1rem] leading-none">{toFlag(demoCountry)}</span
-								>
+								<span class="text-[1.1rem] leading-none">
+									{toFlag(demoCountry)}
+								</span>
 								{demoCountry}
 							{:else}
 								<span class="text-[var(--sl-color-gray-4)]">—</span>
@@ -258,8 +265,9 @@
 					>
 						<span
 							class="text-[0.78rem] font-medium text-[var(--sl-color-gray-3)] font-mono shrink-0"
-							>valid</span
 						>
+							valid
+						</span>
 						<span
 							class="inline-flex items-center py-[0.15rem] px-[0.55rem] rounded-full text-xs font-semibold border {demoValid
 								? 'bg-[rgba(134,239,172,0.15)] text-[#4ade80] border-[rgba(134,239,172,0.3)]'
@@ -275,12 +283,14 @@
 						>
 							<span
 								class="text-[0.78rem] font-medium text-[var(--sl-color-gray-3)] font-mono shrink-0"
-								>error</span
 							>
+								error
+							</span>
 							<span
 								class="inline-flex items-center py-[0.15rem] px-[0.55rem] rounded-full text-xs font-semibold border bg-[rgba(251,191,36,0.15)] text-[#fbbf24] border-[rgba(251,191,36,0.3)]"
-								>{demoError}</span
 							>
+								{demoError}
+							</span>
 						</div>
 					{/if}
 				</div>
@@ -323,9 +333,9 @@
 				{/each}
 			</div>
 			<div class="flex items-center justify-between gap-4 px-[1.1rem] py-[0.85rem]">
-				<code class="font-mono text-[0.9rem] text-[var(--sl-color-text)]"
-					>{installCmds[activePkg]}</code
-				>
+				<code class="font-mono text-[0.9rem] text-[var(--sl-color-text)]">
+					{installCmds[activePkg]}
+				</code>
 				<button
 					class="inline-flex items-center justify-center gap-[0.3rem] px-3 py-[0.35rem] rounded-[0.35rem] border border-[var(--sl-color-hairline)] bg-transparent text-[var(--sl-color-gray-3)] cursor-pointer text-xs transition-[background,color] duration-150 hover:bg-[var(--sl-color-bg-sidebar)] hover:text-[var(--sl-color-text)] shrink-0"
 					aria-label="Copy install command"
@@ -341,8 +351,10 @@
 							stroke="currentColor"
 							stroke-width="2"
 							stroke-linecap="round"
-							stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg
+							stroke-linejoin="round"
 						>
+							<polyline points="20 6 9 17 4 12" />
+						</svg>
 						Copied!
 					{:else}
 						<svg
@@ -355,10 +367,11 @@
 							stroke-width="2"
 							stroke-linecap="round"
 							stroke-linejoin="round"
-							><rect x="9" y="9" width="13" height="13" rx="2" ry="2" /><path
-								d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
-							/></svg
 						>
+							<rect x="9" y="9" width="13" height="13" rx="2" ry="2" /><path
+								d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
+							/>
+						</svg>
 						Copy
 					{/if}
 				</button>
@@ -455,8 +468,9 @@
 				</div>
 				<span
 					class="text-[0.7rem] font-medium text-[rgba(255,255,255,0.35)] uppercase tracking-[0.05em]"
-					>Svelte 5</span
 				>
+					Svelte 5
+				</span>
 			</div>
 			<!-- Svelte auto-escapes < and > in text content, so this is safe for a code block -->
 			<pre
@@ -478,8 +492,10 @@
 					stroke="currentColor"
 					stroke-width="2"
 					stroke-linecap="round"
-					stroke-linejoin="round"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg
+					stroke-linejoin="round"
 				>
+					<path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+				</svg>
 			</a>
 			<a
 				href="/reference/props/"

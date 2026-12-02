@@ -307,9 +307,9 @@
 												class="flag flag-{country.iso2.toLowerCase()} shrink-0 mr-3"
 											></span>
 											<span class="mr-2">{country.name}</span>
-											<span class="text-gray-500 dark:text-gray-400"
-												>+{country.dialCode}</span
-											>
+											<span class="text-gray-500 dark:text-gray-400">
+												+{country.dialCode}
+											</span>
 										</div>
 									</button>
 								</div>

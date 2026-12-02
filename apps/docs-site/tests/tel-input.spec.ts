@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { switchTab } from './helpers';
 
 async function clearTelInput(input: ReturnType<import('@playwright/test').Page['getByTestId']>) {
 	await input.click();
@@ -44,7 +45,7 @@ async function selectCountry(page: import('@playwright/test').Page, country: str
 }
 
 async function openOptionsPanel(_page: import('@playwright/test').Page) {
-	await _page.getByRole('tab', { name: 'Validation' }).click();
+	await switchTab(_page, 'Validation');
 	await expect(_page.locator('select[id^="validateOn-"]')).toBeVisible();
 }
 
@@ -595,7 +596,7 @@ test.describe('Events tab', () => {
 		await page.goto('/playground');
 		await expect(page.locator('#states-button')).toBeEnabled();
 		await expect(page.getByTestId('tel-input')).toBeVisible();
-		await page.getByRole('tab', { name: 'Events' }).click();
+		await switchTab(page, 'Events');
 		await expect(page.getByTestId('event-log-panel')).toBeVisible();
 	});
 

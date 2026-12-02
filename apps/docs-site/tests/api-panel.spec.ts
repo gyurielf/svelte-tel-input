@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { switchTab } from './helpers';
 
 const BIND_VALUE = '+12014560001';
 
@@ -9,7 +10,7 @@ test.describe('API & Binding playground', () => {
 		await expect(page.locator('#states-button')).toBeEnabled({ timeout: 15000 });
 		await expect(page.getByTestId('tel-input')).toBeVisible();
 		// Switch to the API tab to reveal action buttons
-		await page.getByRole('tab', { name: 'API' }).click();
+		await switchTab(page, 'API');
 		await expect(page.getByTestId('bind-set-value-btn')).toBeVisible();
 	});
 

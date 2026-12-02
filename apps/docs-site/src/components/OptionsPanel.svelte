@@ -81,8 +81,9 @@
 				<div
 					class="w-11 h-6 bg-gray-200 rounded-full peer peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"
 				></div>
-				<span class="ml-3 text-sm font-medium text-gray-900 dark:text-gray-300">Spaces</span
-				>
+				<span class="ml-3 text-sm font-medium text-gray-900 dark:text-gray-300">
+					Spaces
+				</span>
 			</label>
 			<label
 				for="autoPlaceholder-{markupId}"
@@ -101,9 +102,9 @@
 				<div
 					class="w-11 h-6 bg-gray-200 rounded-full peer peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"
 				></div>
-				<span class="ml-3 text-sm font-medium text-gray-900 dark:text-gray-300"
-					>Auto Placeholder</span
-				>
+				<span class="ml-3 text-sm font-medium text-gray-900 dark:text-gray-300">
+					Auto Placeholder
+				</span>
 			</label>
 			<label
 				for="required-{markupId}"
@@ -122,15 +123,17 @@
 				<div
 					class="w-11 h-6 bg-gray-200 rounded-full peer peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"
 				></div>
-				<span class="ml-3 text-sm font-medium text-gray-900 dark:text-gray-300"
-					>Required</span
-				>
+				<span class="ml-3 text-sm font-medium text-gray-900 dark:text-gray-300">
+					Required
+				</span>
 			</label>
 			<div class="inline-flex items-center align-middle gap-3">
 				<label
 					for="validateOn-{markupId}"
-					class="text-sm font-medium text-gray-900 dark:text-gray-300">Validate on</label
+					class="text-sm font-medium text-gray-900 dark:text-gray-300"
 				>
+					Validate on
+				</label>
 				<select
 					id="validateOn-{markupId}"
 					class="text-sm bg-gray-50 border border-gray-300 rounded-lg px-2 py-1 dark:bg-gray-700 dark:border-gray-600 dark:text-white"

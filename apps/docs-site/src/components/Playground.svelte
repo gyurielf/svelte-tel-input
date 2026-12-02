@@ -319,9 +319,9 @@
 				</button>
 			{/each}
 			<div class="flex-1"></div>
-			<span class="hidden pr-3 text-[0.7rem] text-[var(--sl-color-gray-4)] sm:block"
-				>Interact with the component live</span
-			>
+			<span class="hidden pr-3 text-[0.7rem] text-[var(--sl-color-gray-4)] sm:block">
+				Interact with the component live
+			</span>
 		</div>
 
 		<motion.div
@@ -362,8 +362,9 @@
 								>
 									<span
 										class="text-[0.7rem] font-semibold uppercase tracking-[0.06em] text-[var(--sl-color-gray-4)]"
-										>Options:</span
 									>
+										Options:
+									</span>
 									<label class="pg-toggle">
 										<input
 											id="spaces-0"
@@ -469,8 +470,9 @@
 									<div class="flex flex-wrap items-center gap-2">
 										<span
 											class="text-[0.7rem] font-semibold uppercase tracking-[0.06em] text-[var(--sl-color-gray-4)]"
-											>Allowed countries:</span
 										>
+											Allowed countries:
+										</span>
 										<button
 											data-testid="clear-allowed-btn"
 											class="pg-pill {options.allowedCountries?.length
@@ -513,8 +515,9 @@
 										{#if options.lockCountry}
 											<span
 												class="rounded-full bg-[rgba(124,58,237,0.08)] px-2 py-1 text-[#7c3aed] dark:text-[#c4b5fd]"
-												>Try typing +44 — country won't change.</span
 											>
+												Try typing +44 — country won't change.
+											</span>
 										{/if}
 									</div>
 								</div>
@@ -525,8 +528,9 @@
 							>
 								<span
 									class="text-[0.72rem] font-semibold uppercase tracking-[0.06em] text-[var(--sl-color-gray-4)]"
-									>Try:</span
 								>
+									Try:
+								</span>
 								{#each presets as preset (preset.value)}
 									<button
 										class="cursor-pointer rounded-full border border-[var(--sl-color-hairline)] bg-transparent px-[0.65rem] py-[0.2rem] text-[0.78rem] text-[var(--sl-color-text)] transition-[background,border-color,color] duration-150 hover:border-[#7c3aed] hover:bg-[rgba(124,58,237,0.08)] hover:text-[#7c3aed]"
@@ -565,8 +569,10 @@
 											<div class="mt-5 flex flex-col gap-3">
 												<label
 													class="text-sm font-medium text-[var(--sl-color-text)]"
-													for="states-button">Phone number</label
+													for="states-button"
 												>
+													Phone number
+												</label>
 												{#key inputKey}
 													<AdvancedPhoneInput
 														bind:this={advancedRef}
@@ -625,21 +631,28 @@
 
 												<span
 													data-testid="value-display"
-													style="display:none">{value}</span
+													style="display:none"
 												>
+													{value}
+												</span>
 												<span
 													data-testid="country-display"
-													style="display:none">{country ?? ''}</span
+													style="display:none"
 												>
+													{country ?? ''}
+												</span>
 												<span
 													data-testid="valid-display"
-													style="display:none">{String(valid)}</span
+													style="display:none"
 												>
+													{String(valid)}
+												</span>
 												<span
 													data-testid="validation-error-display"
 													style="display:none"
-													>{validationError ?? ''}</span
 												>
+													{validationError ?? ''}
+												</span>
 											</div>
 										</div>
 
@@ -886,12 +899,14 @@
 																	>
 																		<span
 																			class="font-mono text-[0.72rem] font-semibold"
-																			>{entry.name}</span
 																		>
+																			{entry.name}
+																		</span>
 																		<span
 																			class="text-[0.72rem] opacity-80"
-																			>t+{entry.timestamp}</span
 																		>
+																			t+{entry.timestamp}
+																		</span>
 																	</div>
 																	<pre
 																		class="mt-2 overflow-x-auto whitespace-pre-wrap break-words bg-transparent p-0 text-[0.74rem] leading-6">{entry.payload}</pre>
@@ -933,8 +948,9 @@
 												>
 													<span
 														class="shrink-0 font-mono text-xs text-[var(--sl-color-gray-3)]"
-														>value</span
 													>
+														value
+													</span>
 													<div class="flex min-w-0 items-center gap-1.5">
 														<code
 															class="overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[0.8rem] text-[#a6e3a1]"
@@ -943,8 +959,10 @@
 														</code>
 														<span
 															data-testid="value-display"
-															style="display:none">{value}</span
+															style="display:none"
 														>
+															{value}
+														</span>
 														<button
 															class="inline-flex shrink-0 items-center justify-center rounded-[0.3rem] border border-[var(--sl-color-hairline)] bg-transparent px-[0.35rem] py-[0.2rem] text-[var(--sl-color-gray-3)] transition-[background,color] duration-150 hover:bg-[var(--sl-color-bg-sidebar)] hover:text-[var(--sl-color-text)] enabled:cursor-pointer"
 															aria-label="Copy E.164 value"
@@ -961,10 +979,11 @@
 																	stroke-width="2"
 																	stroke-linecap="round"
 																	stroke-linejoin="round"
-																	><polyline
-																		points="20 6 9 17 4 12"
-																	/></svg
 																>
+																	<polyline
+																		points="20 6 9 17 4 12"
+																	/>
+																</svg>
 															{:else}
 																<svg
 																	xmlns="http://www.w3.org/2000/svg"
@@ -976,7 +995,8 @@
 																	stroke-width="2"
 																	stroke-linecap="round"
 																	stroke-linejoin="round"
-																	><rect
+																>
+																	<rect
 																		x="9"
 																		y="9"
 																		width="13"
@@ -985,8 +1005,8 @@
 																		ry="2"
 																	/><path
 																		d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
-																	/></svg
-																>
+																	/>
+																</svg>
 															{/if}
 														</button>
 													</div>
@@ -997,26 +1017,29 @@
 												>
 													<span
 														class="shrink-0 font-mono text-xs text-[var(--sl-color-gray-3)]"
-														>country</span
 													>
+														country
+													</span>
 													<span
 														class="flex items-center gap-[0.35rem] text-[var(--sl-color-text)]"
 													>
 														{#if country}
-															<span class="text-base leading-none"
-																>{toFlag(country)}</span
-															>{country}
+															<span class="text-base leading-none">
+																{toFlag(country)}
+															</span>{country}
 														{:else}
 															<span
 																class="text-[var(--sl-color-gray-4)]"
-																>—</span
 															>
+																—
+															</span>
 														{/if}
 														<span
 															data-testid="country-display"
 															style="display:none"
-															>{country ?? ''}</span
 														>
+															{country ?? ''}
+														</span>
 													</span>
 												</div>
 
@@ -1025,8 +1048,9 @@
 												>
 													<span
 														class="shrink-0 font-mono text-xs text-[var(--sl-color-gray-3)]"
-														>valid</span
 													>
+														valid
+													</span>
 													<div
 														style="display:flex; align-items:center; gap:0.4rem"
 													>
@@ -1040,8 +1064,9 @@
 														<span
 															data-testid="valid-display"
 															style="display:none"
-															>{String(valid)}</span
 														>
+															{String(valid)}
+														</span>
 													</div>
 												</div>
 
@@ -1050,8 +1075,9 @@
 												>
 													<span
 														class="shrink-0 font-mono text-xs text-[var(--sl-color-gray-3)]"
-														>error</span
 													>
+														error
+													</span>
 													<div
 														style="display:flex; align-items:center; gap:0.4rem"
 													>
@@ -1064,14 +1090,16 @@
 														{:else}
 															<span
 																class="text-[var(--sl-color-gray-4)]"
-																>—</span
 															>
+																—
+															</span>
 														{/if}
 														<span
 															data-testid="validation-error-display"
 															style="display:none"
-															>{validationError ?? ''}</span
 														>
+															{validationError ?? ''}
+														</span>
 													</div>
 												</div>
 
@@ -1099,13 +1127,15 @@
 															<span
 																data-testid="check-validity-result"
 																style="display:none"
-																>{String(checkResult.valid)}</span
 															>
+																{String(checkResult.valid)}
+															</span>
 															<span
 																data-testid="check-validity-error-result"
 																style="display:none"
-																>{checkResult.error ?? ''}</span
 															>
+																{checkResult.error ?? ''}
+															</span>
 															{#if checkResult.error}
 																<span
 																	class="inline-flex items-center rounded-full border border-[rgba(251,191,36,0.25)] bg-[rgba(251,191,36,0.12)] px-[0.45rem] py-[0.1rem] text-[0.72rem] font-semibold text-[#fbbf24]"

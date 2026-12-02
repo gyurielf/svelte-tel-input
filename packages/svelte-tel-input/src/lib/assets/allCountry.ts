@@ -14,7 +14,7 @@
 //    Area codes
 // ]
 
-import type { Country, CountryCode } from '$lib/types/index.js';
+import type { Country, CountryCode } from '#lib/types/index.js';
 
 type CountryData = [
 	string, // Country name

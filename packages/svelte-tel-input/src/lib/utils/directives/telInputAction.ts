@@ -1,6 +1,6 @@
-import type { CountryCode, PreParsed } from '$lib/types/index.js';
-import { getCountryByIso2 } from '$lib/utils/countryHelpers.js';
-import { parsePhoneInput, normalizeForLibphonenumber } from '$lib/utils/helpers.js';
+import type { CountryCode, PreParsed } from '#lib/types/index.js';
+import { getCountryByIso2 } from '#lib/utils/countryHelpers.js';
+import { parsePhoneInput, normalizeForLibphonenumber } from '#lib/utils/helpers.js';
 import { calculateCursorPosition } from '../cursorPosition.js';
 
 interface TelInputActionParams {
