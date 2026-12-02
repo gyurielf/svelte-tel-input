@@ -80,8 +80,9 @@
 				<div class="mb-2 text-lg">
 					<span
 						class="bg-gray-100 text-gray-800 font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-gray-700 dark:text-gray-300"
-						>value</span
 					>
+						value
+					</span>
 				</div>
 			</div>
 			<div class="grid grid-cols-2 wrap-break-word gap-x-2 md:gap-x-0">
@@ -106,8 +107,9 @@
 				<div class="mb-2 text-lg">
 					<span
 						class="bg-gray-100 text-gray-800 font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-gray-700 dark:text-gray-300"
-						>detailedValue</span
 					>
+						detailedValue
+					</span>
 				</div>
 			</div>
 			<div class="grid grid-cols-2 wrap-break-word gap-x-2 md:gap-x-0">
@@ -143,8 +145,9 @@
 				<div class="mb-2 text-lg">
 					<span
 						class="bg-gray-100 text-gray-800 font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-gray-700 dark:text-gray-300"
-						>valid</span
 					>
+						valid
+					</span>
 				</div>
 			</div>
 			<div class="grid grid-cols-2 wrap-break-word gap-x-2 md:gap-x-0">
@@ -169,8 +172,9 @@
 				<div class="mb-2 text-lg">
 					<span
 						class="bg-gray-100 text-gray-800 font-medium mr-2 px-2.5 py-0.5 rounded dark:bg-gray-700 dark:text-gray-300"
-						>country</span
 					>
+						country
+					</span>
 				</div>
 			</div>
 			<div class="grid grid-cols-2 wrap-break-word gap-x-2 md:gap-x-0">

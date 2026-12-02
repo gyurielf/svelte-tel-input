@@ -57,8 +57,10 @@
 					<span
 						class="absolute top-0 left-0 flex flex-col justify-end w-full transition-all md:max-w-md xl:max-w-full h-1/2 text-violet-700"
 						in:cubeIn={{ rotateFrom: 90, duration: 600 }}
-						out:cubeOut={{ rotateTo: -90, duration: 600 }}>{headline}</span
+						out:cubeOut={{ rotateTo: -90, duration: 600 }}
 					>
+						{headline}
+					</span>
 				{/key}
 				<span>phone numbers easily.</span>
 			</span>

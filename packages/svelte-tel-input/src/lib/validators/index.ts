@@ -1,6 +1,6 @@
-import { parse } from '$lib/utils/helpers.js';
+import { parse } from '#lib/utils/helpers.js';
 import type { CountryCode } from 'libphonenumber-js';
-import type { ValidationError } from '$lib/types/index.js';
+import type { ValidationError } from '#lib/types/index.js';
 
 export interface TelValidatorOptions {
 	/** Mark the field as required — empty string becomes an error. */

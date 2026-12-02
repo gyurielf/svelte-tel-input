@@ -4,9 +4,9 @@ import {
 	formatIncompletePhoneNumber,
 	validatePhoneNumberLength
 } from 'libphonenumber-js/max/es6';
-import type { Country, DetailedValue, ValidationError } from '$lib/types/index.js';
+import type { Country, DetailedValue, ValidationError } from '#lib/types/index.js';
 import type { CountryCode } from 'libphonenumber-js';
-import { examplePhoneNumbers, countries } from '$lib/assets/index.js';
+import { examplePhoneNumbers, countries } from '#lib/assets/index.js';
 import { getCountryByIso2 } from './countryHelpers.js';
 
 export const generatePlaceholder = (

@@ -86,6 +86,8 @@
 			value = '';
 			country = null;
 			valid = true;
-		}}>Reset</button
+		}}
 	>
+		Reset
+	</button>
 </div>

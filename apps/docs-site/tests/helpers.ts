@@ -1,0 +1,12 @@
+import { expect, type Page } from '@playwright/test';
+
+/**
+ * Switch playground tabs and wait for the outgoing panel's exit animation
+ * (AnimatePresence popLayout, ~260ms) to finish. During that window both
+ * panels — each with its own TelInput — are in the DOM, which makes
+ * strict-mode locators like getByTestId('tel-input') resolve to 2 elements.
+ */
+export async function switchTab(page: Page, name: 'Usage' | 'Validation' | 'Events' | 'API') {
+	await page.getByRole('tab', { name }).click();
+	await expect(page.getByTestId('tel-input')).toHaveCount(1);
+}

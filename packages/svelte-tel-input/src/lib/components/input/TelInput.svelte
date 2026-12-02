@@ -1,17 +1,17 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { ParseError } from 'libphonenumber-js/max/es6';
-	import { generatePlaceholder } from '$lib/utils/index.js';
-	import { parsePhoneInput, toNationalFormat } from '$lib/utils/helpers.js';
-	import { telInputAction } from '$lib/utils/directives/telInputAction.js';
-	import { getCountryByIso2, guessCountryByPartialNumber } from '$lib/utils/countryHelpers.js';
+	import { generatePlaceholder } from '#lib/utils/index.js';
+	import { parsePhoneInput, toNationalFormat } from '#lib/utils/helpers.js';
+	import { telInputAction } from '#lib/utils/directives/telInputAction.js';
+	import { getCountryByIso2, guessCountryByPartialNumber } from '#lib/utils/countryHelpers.js';
 	import type {
 		CountryCode,
 		TelInputOptions,
 		Props,
 		ValidationError,
 		PreParsed
-	} from '$lib/types';
+	} from '#lib/types/index.js';
 
 	const defaultOptions = {
 		autoPlaceholder: true,

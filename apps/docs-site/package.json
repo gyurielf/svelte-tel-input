@@ -10,21 +10,21 @@
 		"test:e2e": "playwright test"
 	},
 	"dependencies": {
-		"@astrojs/starlight": "^0.41.3",
+		"@astrojs/starlight": "^0.43.2",
 		"@astrojs/starlight-tailwind": "^5.0.0",
-		"@astrojs/svelte": "^9.0.1",
+		"@astrojs/svelte": "^9.1.6",
 		"@floating-ui/dom": "^1.8.0",
-		"@humanspeak/svelte-motion": "^0.7.18",
-		"@tailwindcss/vite": "^4.3.2",
-		"astro": "~7.0.7",
-		"svelte": "^5.56.4",
+		"@humanspeak/svelte-motion": "^2.14.1",
+		"@tailwindcss/vite": "^4.3.5",
+		"astro": "~7.4.13",
+		"svelte": "^5.59.2",
 		"svelte-tel-input": "workspace:*",
-		"tailwindcss": "^4.3.2",
+		"tailwindcss": "^4.3.5",
 		"typescript": "^6.0.3"
 	},
 	"devDependencies": {
-		"@playwright/test": "^1.61.1",
-		"schema-dts": "^2.0.0",
-		"tailwind-merge": "^3.6.0"
+		"@playwright/test": "^1.65.1",
+		"schema-dts": "^2.1.0",
+		"tailwind-merge": "^3.7.2"
 	}
 }

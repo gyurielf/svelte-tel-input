@@ -1,5 +1,5 @@
-import type { CountryCode, Country } from '$lib/types/index.js';
-import { countries as normalizedCountries } from '$lib/assets/index.js';
+import type { CountryCode, Country } from '#lib/types/index.js';
+import { countries as normalizedCountries } from '#lib/assets/index.js';
 
 // O(1) lookup index for the default country list, keyed by ISO 3166-1 alpha-2.
 // Built once at module load. iso2 lookups run on every keystroke, so they go
