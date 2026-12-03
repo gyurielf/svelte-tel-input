@@ -1,5 +1,11 @@
 # svelte-tel-input
 
+## 4.3.5
+
+### Patch Changes
+
+- chore: update dependencies (libphonenumber-js 1.13.17), migrate tooling to SvelteKit 3 (`#lib` subpath imports, config moved to `vite.config.ts`) ([#286](https://github.com/gyurielf/svelte-tel-input/pull/286))
+
 ## 4.3.4
 ### Patch Changes
 
