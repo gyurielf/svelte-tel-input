@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 // Vercel Ignored Build Step: exit 0 = skip the build, exit 1 = build.
-// Keep in sync with plans/000 and the docs site's real inputs.
 const INCLUDE_PREFIXES = [
 	'apps/docs-site/',
 	'packages/svelte-tel-input/src/lib/',
