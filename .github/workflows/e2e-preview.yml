@@ -1,0 +1,110 @@
+name: E2E (Vercel preview)
+
+on:
+    repository_dispatch:
+        types:
+            ['vercel.deployment.success', 'vercel.deployment.ignored', 'vercel.deployment.skipped']
+    workflow_dispatch:
+        inputs:
+            url:
+                description: 'Deployment URL to test (e.g. https://svelte-tel-input-git-<branch>-gyurielfs-projects.vercel.app)'
+                required: true
+            sha:
+                description: 'Commit SHA to check out tests from and report status to (defaults to the selected ref)'
+                required: false
+
+permissions:
+    contents: read
+    statuses: write # report the result as a commit status on the deployed commit
+
+concurrency:
+    group: e2e-preview-${{ github.event.client_payload.git.sha || inputs.sha || github.sha }}
+    cancel-in-progress: true
+
+jobs:
+    e2e-docs:
+        # Previews only. Production also fires vercel.deployment.success.
+        if: >-
+            github.event_name == 'workflow_dispatch' ||
+            (github.event.action == 'vercel.deployment.success' &&
+             github.event.client_payload.environment != 'production')
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        env:
+            TARGET_URL: ${{ github.event.client_payload.url || inputs.url }}
+            TARGET_SHA: ${{ github.event.client_payload.git.sha || inputs.sha || github.sha }}
+            STATUS_CONTEXT: e2e / vercel-preview
+        defaults:
+            run:
+                working-directory: apps/docs-site
+        steps:
+            - name: Mark commit status pending
+              uses: actions/github-script@v7
+              with:
+                  script: |
+                      await github.rest.repos.createCommitStatus({
+                        owner: context.repo.owner, repo: context.repo.repo,
+                        sha: process.env.TARGET_SHA, state: 'pending',
+                        context: process.env.STATUS_CONTEXT,
+                        target_url: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`
+                      });
+            - uses: actions/checkout@v4
+              with:
+                  ref: ${{ env.TARGET_SHA }}
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22.x
+                  cache: pnpm
+            - run: pnpm install --no-frozen-lockfile
+              working-directory: .
+            - name: Install Playwright browsers
+              run: pnpm exec playwright install --with-deps chromium
+            - name: Run e2e against the preview
+              id: e2e
+              run: pnpm test:e2e
+              env:
+                  PLAYWRIGHT_BASE_URL: ${{ env.TARGET_URL }}
+                  VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+            - name: Upload Playwright report
+              if: always()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: playwright-report-docs
+                  path: apps/docs-site/playwright-report/
+                  retention-days: 7
+            - name: Report final commit status
+              if: always()
+              uses: actions/github-script@v7
+              env:
+                  OUTCOME: ${{ steps.e2e.outcome }}
+              with:
+                  script: |
+                      const ok = process.env.OUTCOME === 'success';
+                      await github.rest.repos.createCommitStatus({
+                        owner: context.repo.owner, repo: context.repo.repo,
+                        sha: process.env.TARGET_SHA, state: ok ? 'success' : 'failure',
+                        context: process.env.STATUS_CONTEXT,
+                        description: ok ? 'Docs e2e passed on Vercel preview' : 'Docs e2e failed on Vercel preview',
+                        target_url: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`
+                      });
+
+    e2e-docs-skipped:
+        # Plan 000's Ignored Build Step cancelled the preview: no docs-affecting changes,
+        # so nothing to test. Report green so the PR isn't left waiting.
+        if: >-
+            (github.event.action == 'vercel.deployment.ignored' ||
+             github.event.action == 'vercel.deployment.skipped') &&
+            github.event.client_payload.environment != 'production'
+        runs-on: ubuntu-latest
+        timeout-minutes: 2
+        steps:
+            - uses: actions/github-script@v7
+              with:
+                  script: |
+                      await github.rest.repos.createCommitStatus({
+                        owner: context.repo.owner, repo: context.repo.repo,
+                        sha: context.payload.client_payload.git.sha, state: 'success',
+                        context: 'e2e / vercel-preview',
+                        description: 'Preview skipped: no docs-affecting changes'
+                      });
