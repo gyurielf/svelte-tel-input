@@ -37,27 +37,78 @@ export const shouldBuild = ({ files, versionOnly }) =>
 
 const VERSION_LINE = /^[+-]\s*"version":\s*"[^"]*",?\s*$/;
 
+const DEFAULT_BRANCH = 'main';
+
+/**
+ * Pick the commit to diff against.
+ * 1. The last successful deployment of this branch (VERCEL_GIT_PREVIOUS_SHA), if it is in the clone.
+ * 2. On a branch's first deployment: the merge-base with origin/main, so a new PR's whole
+ *    change set is judged (never just HEAD^, which would ignore earlier commits of the push).
+ * 3. Otherwise null, which means build.
+ * `git` runs a git command and throws on failure.
+ */
+export const resolveBase = ({ previous, branch, head, git }) => {
+	const isCommit = (sha) => {
+		try {
+			git('cat-file', '-e', `${sha}^{commit}`);
+			return true;
+		} catch {
+			return false;
+		}
+	};
+	if (previous && isCommit(previous)) return { base: previous, source: 'previous deployment' };
+	if (!branch || branch === DEFAULT_BRANCH) return { base: null, source: 'none' };
+
+	const mergeBase = (ref) => {
+		try {
+			return git('merge-base', head, ref).trim() || null;
+		} catch {
+			return null;
+		}
+	};
+	let base = mergeBase(`origin/${DEFAULT_BRANCH}`);
+	if (!base) {
+		// Vercel's clone may be shallow or lack origin/main: fetch main, remember its tip
+		// (FETCH_HEAD changes on the next fetch), then deepen the existing shallow history.
+		let mainTip = null;
+		try {
+			git('fetch', '--no-tags', '--depth=200', 'origin', DEFAULT_BRANCH);
+			mainTip = git('rev-parse', 'FETCH_HEAD').trim() || null;
+		} catch {
+			mainTip = null;
+		}
+		try {
+			git('fetch', '--no-tags', '--deepen=200', 'origin');
+		} catch {
+			// Not shallow, or deepening unsupported: merge-base may still connect.
+		}
+		base = (mainTip && mergeBase(mainTip)) || mergeBase(`origin/${DEFAULT_BRANCH}`);
+	}
+	return base ? { base, source: `merge-base with ${DEFAULT_BRANCH}` } : { base: null, source: 'none' };
+};
+
 const main = () => {
 	const branch = process.env.VERCEL_GIT_COMMIT_REF;
 	const head = process.env.VERCEL_GIT_COMMIT_SHA || 'HEAD';
-	const base = process.env.VERCEL_GIT_PREVIOUS_SHA;
+	const previous = process.env.VERCEL_GIT_PREVIOUS_SHA;
 
 	try {
 		const top = execFileSync('git', ['rev-parse', '--show-toplevel'], {
 			encoding: 'utf8'
 		}).trim();
-		const git = (...args) => execFileSync('git', ['-C', top, ...args], { encoding: 'utf8' });
+		const git = (...args) =>
+			execFileSync('git', ['-C', top, ...args], {
+				encoding: 'utf8',
+				stdio: ['ignore', 'pipe', 'pipe'],
+				timeout: 30_000
+			});
 
+		const { base, source } = resolveBase({ previous, branch, head, git });
 		if (!base) {
 			console.log('[vercel-ignore] no usable base SHA, building');
 			process.exit(1);
 		}
-		try {
-			git('cat-file', '-e', `${base}^{commit}`);
-		} catch {
-			console.log('[vercel-ignore] no usable base SHA, building');
-			process.exit(1);
-		}
+		console.log(`[vercel-ignore] base ${base} (${source})`);
 
 		const files = git('diff', '--name-only', base, head)
 			.split('\n')
