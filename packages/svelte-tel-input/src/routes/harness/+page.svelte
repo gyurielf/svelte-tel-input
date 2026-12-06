@@ -5,7 +5,7 @@
 	import { TelInput } from '#lib/index.js';
 
 	type HarnessEvent = {
-		name: 'value' | 'country' | 'validity' | 'error' | 'load';
+		name: 'value' | 'country' | 'validity' | 'error' | 'load' | 'reject';
 		args: unknown[];
 	};
 	type Instance = Record<string, unknown>;
@@ -89,6 +89,7 @@
 			onCountryChange={(...args) => record(i, 'country', args)}
 			onValidityChange={(...args) => record(i, 'validity', args)}
 			onError={(...args) => record(i, 'error', args)}
+			onReject={(...args) => record(i, 'reject', args)}
 			onLoad={() => record(i, 'load', [])}
 		/>
 		<pre data-testid={`state-${i}`}>{stateOf(inst)}</pre>

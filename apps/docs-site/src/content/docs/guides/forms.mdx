@@ -36,6 +36,45 @@ value into a hidden input:
 <input type="hidden" name="phone" {value} />
 ```
 
+## Tell the user when a keystroke is refused
+
+A digit typed into a number that is already at its maximum length is refused, as
+with a native `maxlength`, and the field doesn't change. Sighted users may miss that,
+and screen-reader users get no feedback at all. Wire
+[`onReject`](/reference/events/#when-does-onreject-fire) to a polite live region:
+
+```svelte
+<script lang="ts">
+  import { TelInput } from 'svelte-tel-input';
+  import type { CountryCode } from 'svelte-tel-input/types';
+
+  let country: CountryCode | null = $state('HU');
+  let value = $state('');
+  let message = $state('');
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const announce = (text: string) => {
+    // Clear first so repeating the same message is announced again.
+    message = '';
+    clearTimeout(timer);
+    timer = setTimeout(() => (message = text), 50);
+  };
+</script>
+
+<label for="phone">Phone</label>
+<TelInput
+  id="phone"
+  bind:country
+  bind:value
+  aria-describedby="phone-status"
+  onReject={() => announce('Maximum length reached.')}
+/>
+<p id="phone-status" role="status" aria-live="polite">{message}</p>
+```
+
+Keep the cue quiet: a polite announcement or a brief visual hint, not an error
+state. The number the user typed is still there and may well be valid.
+
 ## Server-side validation (SvelteKit action)
 
 Never trust client validity alone. Re-validate on the server with

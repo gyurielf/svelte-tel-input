@@ -34,6 +34,7 @@
 		onValidityChange,
 		onValueChange,
 		onError,
+		onReject,
 		initialFormat = 'international',
 		placeholderFormat = undefined,
 		value = $bindable(''),
@@ -584,6 +585,7 @@
 	onblur={handleBlur}
 	use:telInputAction={{
 		handler: handleInputAction,
+		onReject: disabled || readonly ? undefined : onReject,
 		spaces: combinedOptions.spaces,
 		country,
 		value
