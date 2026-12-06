@@ -635,7 +635,7 @@ const inputFormatsMatrix = [
 		country: 'GB',
 		variants: [
 			{ typed: '+447947123456', displayedAs: '+44 7947 123456', e164: '+447947123456' },
-			{ typed: '07947123456', displayedAs: '7947 123456', e164: '+447947123456' },
+			{ typed: '07947123456', displayedAs: '07947 123456', e164: '+447947123456' },
 			{ typed: '7947123456', displayedAs: '7947 123456', e164: '+447947123456' }
 		]
 	}

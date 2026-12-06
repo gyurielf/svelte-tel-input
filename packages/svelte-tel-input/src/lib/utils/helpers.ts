@@ -1,5 +1,6 @@
 import {
 	AsYouType,
+	Metadata,
 	getExampleNumber,
 	formatIncompletePhoneNumber,
 	validatePhoneNumberLength
@@ -126,6 +127,23 @@ const stripSpecialChars = (s: string): string =>
 const stripCallingCode = (internationalFormat: string, countryCallingCode: string): string =>
 	internationalFormat.slice(countryCallingCode.length + 1).trim();
 
+const nationalPrefixCache = new Map<string, string | null>();
+
+/** The country's national (trunk) prefix, e.g. `'0'` for GB, `'06'` for HU; `null` when none. */
+const getNationalPrefix = (iso2: string): string | null => {
+	const cached = nationalPrefixCache.get(iso2);
+	if (cached !== undefined) return cached;
+	const metadata = new Metadata();
+	metadata.selectNumberingPlan(iso2 as CountryCode);
+	// `nationalPrefix()` exists at runtime but is missing from the bundled typings.
+	const plan = metadata.numberingPlan as unknown as
+		{ nationalPrefix?: () => string | number | undefined } | undefined;
+	const raw = plan?.nationalPrefix?.();
+	const prefix = typeof raw === 'string' && raw.length > 0 ? raw : null;
+	nationalPrefixCache.set(iso2, prefix);
+	return prefix;
+};
+
 export const toNationalFormat = (
 	internationalFormat: string,
 	countryCallingCode: string,
@@ -189,13 +207,28 @@ export const parsePhoneInput = (
 					capped.startsWith(countryCallingCode) &&
 					phone?.nationalNumber === capped.slice(countryCallingCode.length);
 				if (phone && phone.nationalNumber !== capped && !isCallingCodeLeak) {
-					// Trunk-prefixed complete number (e.g. GB "07947…" → nationalNumber
-					// "7947…"). Synthesis would be invalid; use the actual international
-					// format which correctly omits the trunk prefix.
-					formattedNumber =
-						formatInternational && countryCallingCode
-							? stripCallingCode(formatInternational, countryCallingCode)
-							: stripSpecialChars(capped);
+					// Trunk-prefixed input that libphonenumber can't format yet (e.g. GB
+					// "07…"). Build the display from the user's own digits: the trunk
+					// prefix as typed, then the remainder formatted like national
+					// significant digits. Never rebuild from phone.nationalNumber: for
+					// GG/JE/IM libphonenumber rewrites short local numbers into a
+					// different area code (07781… → 1481 773…).
+					const trunk = getNationalPrefix(defaultCountryIso2);
+					if (trunk && capped.startsWith(trunk)) {
+						const rest = capped.slice(trunk.length);
+						const restFormatted = rest
+							? stripCallingCode(
+									formatIncompletePhoneNumber(`+${country.dialCode}${rest}`),
+									country.dialCode
+								)
+							: '';
+						formattedNumber = stripSpecialChars(`${trunk}${restFormatted}`);
+					} else {
+						formattedNumber =
+							formatInternational && countryCallingCode
+								? stripCallingCode(formatInternational, countryCallingCode)
+								: stripSpecialChars(capped);
+					}
 				} else {
 					// National significant digits (partial or complete, no trunk prefix).
 					// Synthesize an international string to get consistent spacing from

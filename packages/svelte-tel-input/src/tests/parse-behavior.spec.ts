@@ -219,3 +219,61 @@ describe('HU partial national input — consistent spacing', () => {
 		expect(parse('06201234567', 'HU').formattedNumber).toBe('06 20 123 4567');
 	});
 });
+
+// ---------------------------------------------------------------------------
+// Trunk-prefix national input (plan 005 / research R04)
+// ---------------------------------------------------------------------------
+
+describe('trunk-prefix national input keeps typed digits', () => {
+	const cases = [
+		['GB', '07947123456', '07947 123456', '+447947123456'],
+		['GG', '07781123456', '07781 123456', '+447781123456'],
+		['JE', '07797123456', '07797 123456', '+447797123456'],
+		['IM', '07624123456', '07624 123456', '+447624123456'],
+		['DE', '015123456789', '01512 3456789', '+4915123456789'],
+		['FR', '0612345678', '06 12 34 56 78', '+33612345678'],
+		['AU', '0412345678', '0412 345 678', '+61412345678'],
+		['JP', '09012345678', '090 1234 5678', '+819012345678']
+	] as const;
+
+	it.each(cases)('%s %s → %s (%s)', (country, typed, display, e164) => {
+		const result = parse(typed, country);
+		expect(result.formattedNumber).toBe(display);
+		expect(result.e164).toBe(e164);
+	});
+
+	it.each(cases)(
+		'%s %s — every typed prefix keeps exactly the typed digits',
+		(country, typed) => {
+			for (let k = 1; k <= typed.length; k++) {
+				const prefix = typed.slice(0, k);
+				const shown = parse(prefix, country).formattedNumber ?? '';
+				expect(shown.replace(/\D/g, ''), `prefix ${prefix}`).toBe(prefix);
+			}
+		}
+	);
+
+	it("GB '07' keeps the trunk 0", () => {
+		expect(parse('07', 'GB').formattedNumber).toBe('07');
+	});
+
+	it("GB '+44 (0)20 7123 4567' — the (0) is dropped and the number is valid", () => {
+		const result = parse('+44 (0)20 7123 4567', 'GB');
+		expect(result.e164).toBe('+442071234567');
+		expect(result.isValid).toBe(true);
+		expect(result.validationError).toBeNull();
+	});
+});
+
+describe('trunk handling unchanged for HU/RU/US/IT', () => {
+	it.each([
+		['0620', 'HU', '06 20'],
+		['06201234567', 'HU', '06 20 123 4567'],
+		['89123456789', 'RU', '8 912 345 67 89'],
+		['8912', 'RU', '8 912'],
+		['12154567890', 'US', '1 215 456 7890'],
+		['0612345678', 'IT', '06 1234 5678']
+	] as const)('%s (%s) → %s', (typed, country, display) => {
+		expect(parse(typed, country).formattedNumber).toBe(display);
+	});
+});
