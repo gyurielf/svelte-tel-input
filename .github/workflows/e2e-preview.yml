@@ -58,8 +58,21 @@ jobs:
                   cache: pnpm
             - run: pnpm install --no-frozen-lockfile
               working-directory: .
+            - name: Get Playwright version
+              id: pw
+              run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+            - name: Cache Playwright browsers
+              id: pw-cache
+              uses: actions/cache@v4
+              with:
+                  path: ~/.cache/ms-playwright
+                  key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
             - name: Install Playwright browsers
+              if: steps.pw-cache.outputs.cache-hit != 'true'
               run: pnpm exec playwright install --with-deps chromium
+            - name: Install Playwright system deps
+              if: steps.pw-cache.outputs.cache-hit == 'true'
+              run: pnpm exec playwright install-deps chromium
             - name: Run e2e against the preview
               id: e2e
               run: pnpm test:e2e

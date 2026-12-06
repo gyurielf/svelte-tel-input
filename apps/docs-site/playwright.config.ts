@@ -31,6 +31,12 @@ const config: PlaywrightTestConfig = {
 				reuseExistingServer: !isCI,
 				timeout: 180_000
 			},
+	// Tests are isolated (each does its own page.goto), so run them in parallel
+	// within files too; otherwise the longest spec file bounds the whole run.
+	fullyParallel: true,
+	// CI runners have 4 vCPUs, which Playwright halves to 2 workers by default. The
+	// suite mostly waits on the remote preview, so use more workers there.
+	workers: isCI ? 4 : undefined,
 	retries: isCI ? 1 : 0,
 	reporter: isCI ? [['list'], ['html', { open: 'never' }]] : 'list',
 	testDir: 'tests'
