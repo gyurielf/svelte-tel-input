@@ -52,6 +52,25 @@ export interface PreParsed {
 }
 
 /**
+ * Why `onReject` fired: an edit was refused and the field was left as it was.
+ */
+export interface RejectDetail {
+	/**
+	 * `'TOO_LONG'`: the edit would make the number longer than any valid number.
+	 * Same code as `ValidationError`, but here the value was left unchanged, so
+	 * `validationError` is not set.
+	 */
+	reason: 'TOO_LONG';
+	/**
+	 * Where the refused edit came from. Only `'key'` (a typed character) is rejected
+	 * today; an over-long paste, drop or autofill is trimmed from the end instead.
+	 */
+	source: 'key' | 'paste' | 'drop' | 'autofill';
+	/** The text that was refused, e.g. the typed digit. */
+	rejected: string;
+}
+
+/**
  * The reason the current phone number input is invalid.
  * - `'REQUIRED'` — field is empty and `required` is `true`
  * - `'COUNTRY_NOT_ALLOWED'` — the resolved country is not in `options.allowedCountries`, or `options.lockCountry` rejects an international number that resolves to a different country than the locked one
@@ -177,6 +196,14 @@ export interface Props extends HTMLInputAttributes {
 	 * @param error The error message.
 	 */
 	onError?: (error: string) => void;
+	/**
+	 * Callback fired when an edit is refused and the field is left unchanged, e.g. a
+	 * digit typed into a number that is already at its maximum length. `value` does
+	 * not change and `onValueChange` does not fire. Use it to give the user a cue,
+	 * such as a polite live-region message ("Maximum length reached").
+	 * @param detail Why and what was refused.
+	 */
+	onReject?: (detail: RejectDetail) => void;
 	/**
 	 * Callback fired after component initialization.
 	 */

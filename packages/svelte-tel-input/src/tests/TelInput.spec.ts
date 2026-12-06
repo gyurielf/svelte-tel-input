@@ -1114,6 +1114,92 @@ describe('TelInput Component', () => {
 			await fireUserEvent.type(input, '12345');
 			expect(input.value).toBe('215 456 7890');
 		});
+
+		it('rejects a digit typed into the middle of a full-length number', async () => {
+			const { getByTestId } = render(TelInput, {
+				props: { value: '', country: 'HU' }
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			await fireUserEvent.type(input, '+36201234567');
+			expect(input.value).toBe('+36 20 123 4567');
+			input.setSelectionRange(7, 7);
+			await fireUserEvent.keyboard('9');
+			expect(input.value).toBe('+36 20 123 4567');
+			expect(input.selectionStart).toBe(7);
+		});
+
+		it('does not change the bound value when a keystroke is rejected', async () => {
+			const onValueChange = vi.fn();
+			const { getByTestId } = render(TelInput, {
+				props: { value: '', country: 'HU', onValueChange }
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			await fireUserEvent.type(input, '+36201234567');
+			const callsBefore = onValueChange.mock.calls.length;
+			input.setSelectionRange(7, 7);
+			await fireUserEvent.keyboard('9');
+			expect(onValueChange.mock.calls.length).toBe(callsBefore);
+		});
+
+		it('paste of an over-long number still trims from the end', async () => {
+			const { getByTestId } = render(TelInput, {
+				props: { value: '', country: 'US' }
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			input.focus();
+			await fireUserEvent.paste('2154567890123');
+			expect(input.value).toBe('215 456 7890');
+		});
+
+		it('calls onReject once when a typed digit exceeds the maximum length', async () => {
+			const onReject = vi.fn();
+			const { getByTestId } = render(TelInput, {
+				props: { value: '', country: 'HU', onReject }
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			await fireUserEvent.type(input, '+36201234567');
+			expect(onReject).not.toHaveBeenCalled();
+			await fireUserEvent.keyboard('8');
+			expect(onReject).toHaveBeenCalledTimes(1);
+			expect(onReject).toHaveBeenCalledWith({
+				reason: 'TOO_LONG',
+				source: 'key',
+				rejected: '8'
+			});
+			expect(input.value).toBe('+36 20 123 4567');
+		});
+
+		it('does not call onReject when a selected digit is replaced', async () => {
+			const onReject = vi.fn();
+			const { getByTestId } = render(TelInput, {
+				props: { value: '', country: 'HU', onReject }
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			await fireUserEvent.type(input, '+36201234567');
+			// Select the final "7" and type "8" over it: same length, so it's accepted.
+			input.setSelectionRange(14, 15);
+			await fireUserEvent.keyboard('8');
+			expect(onReject).not.toHaveBeenCalled();
+			expect(input.value).toBe('+36 20 123 4568');
+		});
+
+		it('does not call onReject for an over-long paste, which is trimmed', async () => {
+			const onReject = vi.fn();
+			const { getByTestId } = render(TelInput, {
+				props: { value: '', country: 'US', onReject }
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			input.focus();
+			await fireUserEvent.paste('2154567890123');
+			expect(input.value).toBe('215 456 7890');
+			expect(onReject).not.toHaveBeenCalled();
+		});
 	});
 
 	describe('Country Matrix Human Flows', () => {

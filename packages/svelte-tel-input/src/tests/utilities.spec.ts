@@ -161,3 +161,12 @@ describe('no silent truncation', () => {
 		expect(parse('+362012345671234').validationError).toBe('TOO_LONG');
 	});
 });
+
+describe('length capping', () => {
+	it('capping loop shortens until no longer TOO_LONG', () => {
+		const res = parsePhoneInput('99999999999999999', getCountryByIso2('SH'), {
+			capLength: true
+		});
+		expect(res.validationError).not.toBe('TOO_LONG');
+	});
+});

@@ -61,16 +61,28 @@ const capToMaxValidLength = (input: string, defaultCountryIso2?: string): string
 		capped = hasPlus ? `+${first15}` : first15;
 	}
 
-	for (let i = 0; i < capped.length; i++) {
+	while (capped.length > 1 && capped !== '+') {
 		const res = defaultCountryIso2
 			? validatePhoneNumberLength(capped, defaultCountryIso2 as CountryCode)
 			: validatePhoneNumberLength(capped);
-		if (res !== 'TOO_LONG') return capped;
-		if (capped.length <= 1) return capped;
+		if (res !== 'TOO_LONG') break;
 		capped = capped.slice(0, -1);
-		if (capped === '+') return capped;
 	}
 	return capped;
+};
+
+/** True when `normalized` (output of normalizeForLibphonenumber) exceeds the maximum length. */
+export const isTooLong = (normalized: string, defaultCountryIso2?: string): boolean => {
+	const digits = normalized.replace(/[^0-9]/g, '');
+	if (digits.length > 15) return true;
+	if (!digits) return false;
+	const country = normalized.startsWith('+')
+		? undefined
+		: (defaultCountryIso2 as CountryCode | undefined);
+	const res = country
+		? validatePhoneNumberLength(normalized, country)
+		: validatePhoneNumberLength(normalized);
+	return res === 'TOO_LONG';
 };
 
 const formatNanp = (e164ish: string): string => {

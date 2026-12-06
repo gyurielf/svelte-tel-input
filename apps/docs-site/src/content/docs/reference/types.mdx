@@ -12,6 +12,7 @@ import type {
   DetailedValue,
   TelInputOptions,
   ValidationError,
+  RejectDetail,
   Props
 } from 'svelte-tel-input/types';
 ```
@@ -119,6 +120,24 @@ type ValidationError =
 
 `REQUIRED` and `COUNTRY_NOT_ALLOWED` are component-level errors. `INVALID` is a fallback when no specific reason can be determined. The remaining values reflect the specific structural issue with the number.
 
+## `RejectDetail`
+
+Passed to the [`onReject`](/reference/events/#when-does-onreject-fire) callback when an edit is refused:
+
+```typescript
+interface RejectDetail {
+  reason: 'TOO_LONG';
+  source: 'key' | 'paste' | 'drop' | 'autofill';
+  rejected: string;
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `reason` | `'TOO_LONG'`: the edit would make the number longer than any valid number. Same code as [`ValidationError`](#validationerror), but the value was left unchanged, so `validationError` is not set |
+| `source` | Where the edit came from. Only `'key'` (a typed character) is rejected today; paste, drop and autofill are trimmed instead |
+| `rejected` | The refused text, e.g. the typed digit |
+
 ## `TelInputOptions`
 
 Configuration object for the `options` prop:
@@ -153,6 +172,7 @@ interface Props extends HTMLInputAttributes {
   onCountryChange?: (country: CountryCode | null) => void;
   onValidityChange?: (valid: boolean, error: ValidationError) => void;
   onError?: (error: string) => void;
+  onReject?: (detail: RejectDetail) => void;
   onLoad?: () => void;
 }
 ```

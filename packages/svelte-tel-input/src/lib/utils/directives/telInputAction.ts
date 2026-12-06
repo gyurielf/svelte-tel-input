@@ -1,10 +1,11 @@
-import type { CountryCode, PreParsed } from '#lib/types/index.js';
+import type { CountryCode, PreParsed, RejectDetail } from '#lib/types/index.js';
 import { getCountryByIso2 } from '#lib/utils/countryHelpers.js';
-import { parsePhoneInput, normalizeForLibphonenumber } from '#lib/utils/helpers.js';
+import { parsePhoneInput, normalizeForLibphonenumber, isTooLong } from '#lib/utils/helpers.js';
 import { calculateCursorPosition } from '../cursorPosition.js';
 
 interface TelInputActionParams {
 	handler: (val: string, preParsed?: PreParsed) => void;
+	onReject?: (detail: RejectDetail) => void;
 	spaces: boolean;
 	country: CountryCode | null | undefined;
 	value: string;
@@ -122,6 +123,19 @@ const onInput = (event: InputEvent, params: TelInputActionParams, node: HTMLInpu
 
 	const normalized = normalizeForLibphonenumber(userInput);
 	const countryObj = params.country ? getCountryByIso2(params.country) : undefined;
+
+	// A typed character that would make the number too long is rejected, as with
+	// native `maxlength`: restore the previous value and caret, and skip the handler
+	// because the value did not change. Paste, drop and autofill fall through and
+	// are trimmed by `parsePhoneInput` instead. Keep this check before any cursor maths.
+	if (event.inputType === 'insertText' && inputState && isTooLong(normalized, countryObj?.iso2)) {
+		node.value = state.beforeValue;
+		node.setSelectionRange(state.beforeCursor, state.beforeCursor + state.beforeSelection);
+		inputState = null;
+		params.onReject?.({ reason: 'TOO_LONG', source: 'key', rejected: event.data ?? '' });
+		return;
+	}
+
 	const details = parsePhoneInput(normalized, countryObj);
 
 	// Display formatting:
