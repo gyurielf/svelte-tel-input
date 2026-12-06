@@ -52,21 +52,27 @@ export interface PreParsed {
 }
 
 /**
- * Why `onReject` fired: an edit was refused and the field was left as it was.
+ * Why `onReject` fired: an edit, or part of it, was refused.
  */
 export interface RejectDetail {
 	/**
-	 * `'TOO_LONG'`: the edit would make the number longer than any valid number.
-	 * Same code as `ValidationError`, but here the value was left unchanged, so
-	 * `validationError` is not set.
+	 * - `'TOO_LONG'`: the edit would make the number longer than any valid number.
+	 *   Same code as `ValidationError`, but the refused part never reached `value`,
+	 *   so `validationError` is not set.
+	 * - `'EXTENSION'`: a pasted, dropped or autofilled number ended with an extension
+	 *   (`ext. 45`, `x45`, `#45`, `;ext=45`). The extension was cut off at its marker
+	 *   and the number before it was kept.
 	 */
-	reason: 'TOO_LONG';
+	reason: 'TOO_LONG' | 'EXTENSION';
 	/**
-	 * Where the refused edit came from. Only `'key'` (a typed character) is rejected
-	 * today; an over-long paste, drop or autofill is trimmed from the end instead.
+	 * Where the refused edit came from. A typed character (`'key'`) or an over-long
+	 * paste, drop or autofill into the middle of the number is refused as a whole, and
+	 * the field is left as it was. An over-long paste, drop or autofill at the end (or
+	 * into an empty field) is trimmed from the end: the kept part goes in and
+	 * `rejected` holds the dropped digits.
 	 */
 	source: 'key' | 'paste' | 'drop' | 'autofill';
-	/** The text that was refused, e.g. the typed digit. */
+	/** The text that was refused: the typed digit, the pasted text, the trimmed digits or the extension. */
 	rejected: string;
 }
 
@@ -197,10 +203,13 @@ export interface Props extends HTMLInputAttributes {
 	 */
 	onError?: (error: string) => void;
 	/**
-	 * Callback fired when an edit is refused and the field is left unchanged, e.g. a
-	 * digit typed into a number that is already at its maximum length. `value` does
-	 * not change and `onValueChange` does not fire. Use it to give the user a cue,
-	 * such as a polite live-region message ("Maximum length reached").
+	 * Callback fired when an edit, or part of it, is refused. A digit typed into a
+	 * number that is already at its maximum length, or an over-long paste into the
+	 * middle of the number, is refused as a whole: `value` does not change and
+	 * `onValueChange` does not fire. An over-long paste at the end is trimmed, and an
+	 * extension is cut off a pasted number: the kept part goes in as usual, then
+	 * `onReject` fires. Use it to give the user a cue, such as a polite live-region
+	 * message ("Maximum length reached").
 	 * @param detail Why and what was refused.
 	 */
 	onReject?: (detail: RejectDetail) => void;

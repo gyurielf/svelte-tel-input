@@ -1188,7 +1188,7 @@ describe('TelInput Component', () => {
 			expect(input.value).toBe('+36 20 123 4568');
 		});
 
-		it('does not call onReject for an over-long paste, which is trimmed', async () => {
+		it('trims an over-long paste at the end and signals the dropped digits', async () => {
 			const onReject = vi.fn();
 			const { getByTestId } = render(TelInput, {
 				props: { value: '', country: 'US', onReject }
@@ -1198,7 +1198,135 @@ describe('TelInput Component', () => {
 			input.focus();
 			await fireUserEvent.paste('2154567890123');
 			expect(input.value).toBe('215 456 7890');
+			expect(onReject).toHaveBeenCalledTimes(1);
+			expect(onReject).toHaveBeenCalledWith({
+				reason: 'TOO_LONG',
+				source: 'paste',
+				rejected: '123'
+			});
+		});
+	});
+
+	describe('Paste: length and extensions', () => {
+		it('rejects an over-long paste into the middle of a full number', async () => {
+			const onReject = vi.fn();
+			const onValueChange = vi.fn();
+			const { getByTestId } = render(TelInput, {
+				props: { value: '', country: 'HU', onReject, onValueChange }
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			await fireUserEvent.type(input, '+36201234567');
+			const callsBefore = onValueChange.mock.calls.length;
+			input.setSelectionRange(7, 7);
+			await fireUserEvent.paste('99');
+
+			expect(input.value).toBe('+36 20 123 4567');
+			expect(input.selectionStart).toBe(7);
+			expect(onValueChange.mock.calls.length).toBe(callsBefore);
+			expect(onReject).toHaveBeenCalledTimes(1);
+			expect(onReject).toHaveBeenCalledWith({
+				reason: 'TOO_LONG',
+				source: 'paste',
+				rejected: '99'
+			});
+		});
+
+		it('trims an over-long international paste into an empty field', async () => {
+			const onReject = vi.fn();
+			const onValueChange = vi.fn();
+			const { getByTestId } = render(TelInput, {
+				props: { value: '', country: 'HU', onReject, onValueChange }
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			input.focus();
+			await fireUserEvent.paste('+36201234567999');
+
+			expect(input.value).toBe('+36 20 123 4567');
+			expect(onValueChange.mock.calls.at(-1)?.[0]).toBe('+36201234567');
+			expect(onReject).toHaveBeenCalledTimes(1);
+			expect(onReject).toHaveBeenCalledWith({
+				reason: 'TOO_LONG',
+				source: 'paste',
+				rejected: '999'
+			});
+		});
+
+		it('trims an over-long paste that replaces the whole selection', async () => {
+			const onReject = vi.fn();
+			const { getByTestId } = render(TelInput, {
+				props: { value: '', country: 'HU', onReject }
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			await fireUserEvent.type(input, '+36201234567');
+			input.setSelectionRange(0, input.value.length);
+			await fireUserEvent.paste('+36301112222333');
+
+			expect(input.value).toBe('+36 30 111 2222');
+			expect(onReject).toHaveBeenCalledWith({
+				reason: 'TOO_LONG',
+				source: 'paste',
+				rejected: '333'
+			});
+		});
+
+		it('accepts a mid-number paste that fits without a signal', async () => {
+			const onReject = vi.fn();
+			const { getByTestId } = render(TelInput, {
+				props: { value: '', country: 'HU', onReject }
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			await fireUserEvent.type(input, '+362012345');
+			input.setSelectionRange(7, 7);
+			await fireUserEvent.paste('99');
+
+			expect(input.value).toBe('+36 20 991 2345');
 			expect(onReject).not.toHaveBeenCalled();
+		});
+
+		it('cuts an extension off a pasted number', async () => {
+			const onReject = vi.fn();
+			const onValueChange = vi.fn();
+			const { getByTestId } = render(TelInput, {
+				props: { value: '', country: 'US', onReject, onValueChange }
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			input.focus();
+			await fireUserEvent.paste('+1 202 555 0123 ext. 45');
+
+			expect(input.value).toBe('+1 202 555 0123');
+			expect(onValueChange.mock.calls.at(-1)?.[0]).toBe('+12025550123');
+			expect(onReject).toHaveBeenCalledTimes(1);
+			expect(onReject).toHaveBeenCalledWith({
+				reason: 'EXTENSION',
+				source: 'paste',
+				rejected: 'ext. 45'
+			});
+		});
+
+		it('keeps extension digits out of a short number', async () => {
+			// Budapest numbers have 8 national digits and HU allows 9, so without the cut
+			// the extension digit would merge into the number.
+			const onReject = vi.fn();
+			const onValueChange = vi.fn();
+			const { getByTestId } = render(TelInput, {
+				props: { value: '', country: 'HU', onReject, onValueChange }
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			input.focus();
+			await fireUserEvent.paste('+36 1 234 5678 x9');
+
+			expect(onValueChange.mock.calls.at(-1)?.[0]).toBe('+3612345678');
+			expect(onReject).toHaveBeenCalledWith({
+				reason: 'EXTENSION',
+				source: 'paste',
+				rejected: 'x9'
+			});
 		});
 	});
 

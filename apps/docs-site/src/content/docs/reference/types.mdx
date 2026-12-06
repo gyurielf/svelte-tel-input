@@ -122,11 +122,11 @@ type ValidationError =
 
 ## `RejectDetail`
 
-Passed to the [`onReject`](/reference/events/#when-does-onreject-fire) callback when an edit is refused:
+Passed to the [`onReject`](/reference/events/#when-does-onreject-fire) callback when an edit, or part of it, is refused:
 
 ```typescript
 interface RejectDetail {
-  reason: 'TOO_LONG';
+  reason: 'TOO_LONG' | 'EXTENSION';
   source: 'key' | 'paste' | 'drop' | 'autofill';
   rejected: string;
 }
@@ -134,9 +134,9 @@ interface RejectDetail {
 
 | Field | Meaning |
 |---|---|
-| `reason` | `'TOO_LONG'`: the edit would make the number longer than any valid number. Same code as [`ValidationError`](#validationerror), but the value was left unchanged, so `validationError` is not set |
-| `source` | Where the edit came from. Only `'key'` (a typed character) is rejected today; paste, drop and autofill are trimmed instead |
-| `rejected` | The refused text, e.g. the typed digit |
+| `reason` | `'TOO_LONG'`: the edit would make the number longer than any valid number. Same code as [`ValidationError`](#validationerror), but the refused part never reached `value`, so `validationError` is not set. `'EXTENSION'`: an extension was cut off a pasted, dropped or autofilled number |
+| `source` | Where the edit came from: `'key'`, `'paste'`, `'drop'` or `'autofill'` |
+| `rejected` | The refused text: the typed digit, the pasted text (mid-number paste), the trimmed digits or the extension |
 
 ## `TelInputOptions`
 

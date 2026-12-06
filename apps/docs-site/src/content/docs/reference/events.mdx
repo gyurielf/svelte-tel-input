@@ -13,7 +13,7 @@ description: Callback props for reacting to TelInput state changes.
 | `onCountryChange` | `(country: CountryCode \| null) => void` | The country is auto-detected from a dial code |
 | `onValidityChange` | `(valid: boolean, error: ValidationError) => void` | The validity state changes |
 | `onError` | `(error: string) => void` | A parse error occurs |
-| `onReject` | `(detail: RejectDetail) => void` | An edit is refused and the field is left unchanged (e.g. a digit typed into a number that is already at its maximum length) |
+| `onReject` | `(detail: RejectDetail) => void` | An edit, or part of it, is refused (e.g. a digit typed into a number that is already at its maximum length, or an extension cut off a pasted number) |
 | `onLoad` | `() => void` | The component has initialized (fires once) |
 
 ## Usage
@@ -75,21 +75,28 @@ Only when the country is **auto-detected from user input** (e.g. typing `+44` sw
 
 ## When does `onReject` fire?
 
-When a typed character would make the number longer than any valid number for the
-country, the keystroke is refused, as with a native `maxlength`. The value and the
-caret stay as they were, `onValueChange` does not fire, and `onReject` receives:
+When an edit would make the number longer than any valid number for the country,
+or a pasted number carries an extension, `onReject` receives:
 
 ```ts
 interface RejectDetail {
-  reason: 'TOO_LONG';
+  reason: 'TOO_LONG' | 'EXTENSION';
   source: 'key' | 'paste' | 'drop' | 'autofill';
-  rejected: string; // the refused text, e.g. '8'
+  rejected: string; // the refused text, e.g. '8', '999' or 'ext. 45'
 }
 ```
 
-Only typed characters (`source: 'key'`) are rejected today. An over-long paste, drop
-or autofill is trimmed from the end instead and does not fire `onReject`. Replacing
-a selected digit doesn't change the length, so it is accepted.
+| Edit | What happens | `onReject` |
+|---|---|---|
+| Typed character past the maximum length | Refused, as with a native `maxlength`. Value and caret stay as they were; `onValueChange` does not fire | `{ reason: 'TOO_LONG', source: 'key', rejected: '8' }` |
+| Over-long paste, drop or autofill **into the middle** of the number | Refused as a whole: trimming the end would store a different number than the one on screen | `{ reason: 'TOO_LONG', source: 'paste', rejected: <the pasted text> }` |
+| Over-long paste, drop or autofill **at the end** or into an empty field | Trimmed from the end; the kept part goes in and `onValueChange` fires first | `{ reason: 'TOO_LONG', source: 'paste', rejected: '999' }` |
+| Paste, drop or autofill ending in an extension (`ext. 45`, `x45`, `#45`, `;ext=45`) | Cut at the marker; the number before it goes in. Extensions are not stored | `{ reason: 'EXTENSION', source: 'paste', rejected: 'ext. 45' }` |
+
+A trimmed paste that also carried an extension fires twice: `EXTENSION`, then
+`TOO_LONG`. Replacing a selected digit doesn't change the length, so it is accepted.
+Autofill is assumed to arrive as an `insertReplacementText` input event; browsers
+that fire autofill differently go through the normal trimming path without a signal.
 
 The library only emits the signal; how the user notices is up to you. See
 [Forms](/guides/forms/#tell-the-user-when-a-keystroke-is-refused) for a live-region example.

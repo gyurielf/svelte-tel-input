@@ -39,7 +39,8 @@ value into a hidden input:
 ## Tell the user when a keystroke is refused
 
 A digit typed into a number that is already at its maximum length is refused, as
-with a native `maxlength`, and the field doesn't change. Sighted users may miss that,
+with a native `maxlength`, and the field doesn't change. An over-long paste is
+refused or trimmed, and an extension is cut off a pasted number. Sighted users may miss that,
 and screen-reader users get no feedback at all. Wire
 [`onReject`](/reference/events/#when-does-onreject-fire) to a polite live region:
 
@@ -67,7 +68,12 @@ and screen-reader users get no feedback at all. Wire
   bind:country
   bind:value
   aria-describedby="phone-status"
-  onReject={() => announce('Maximum length reached.')}
+  onReject={(detail) =>
+    announce(
+      detail.reason === 'EXTENSION'
+        ? 'Extension removed. Add it in the extension field.'
+        : 'Maximum length reached.'
+    )}
 />
 <p id="phone-status" role="status" aria-live="polite">{message}</p>
 ```
