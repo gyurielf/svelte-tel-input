@@ -78,6 +78,22 @@ export const calculateCursorPosition = ({
 	if (!afterValue) return 0;
 	if (!beforeValue) return afterValue.length;
 
+	// Place the caret after the nth relevant char of the formatted value (0 → start).
+	const placeAfter = (n: number): number =>
+		n <= 0
+			? 0
+			: Math.min(
+					skipFormattingChars(afterValue, findNthRelevantPosition(afterValue, n, true)),
+					afterValue.length
+				);
+
+	// Main path, for every edit type: count the relevant chars before the browser's own
+	// caret in the raw edited value and put the caret after as many in the formatted one.
+	if (afterInputValue !== undefined && afterInputCursor !== undefined) {
+		return placeAfter(countRelevantUpTo(afterInputValue, afterInputCursor));
+	}
+
+	// Legacy path, for callers without the raw edited value and caret.
 	// Count relevant chars (+ and digits) before cursor in the original value
 	const digitsBefore = countRelevantUpTo(beforeValue, beforeCursor);
 
@@ -85,37 +101,17 @@ export const calculateCursorPosition = ({
 	if (isDeletion) {
 		if (hasSelection) {
 			// Selection was deleted - position after the remaining digits before selection
-			const targetDigit = countRelevantUpTo(beforeValue, beforeCursor);
-			const newPos = findNthRelevantPosition(afterValue, targetDigit, true);
-
-			return Math.min(skipFormattingChars(afterValue, newPos), afterValue.length);
+			return placeAfter(countRelevantUpTo(beforeValue, beforeCursor));
 		}
 
 		if (deletionDirection === 'backward') {
 			// Backspace - we deleted one digit, so position after the previous digit
 			// If we had 3 digits before cursor, now we should have 2, position after digit 2
-			const targetDigit = Math.max(0, digitsBefore - 1);
-
-			if (targetDigit === 0) {
-				// We deleted the first digit or everything before
-				return 0;
-			}
-
-			// Position right after the target digit (don't skip spaces for backspace)
-			const newPos = findNthRelevantPosition(afterValue, targetDigit, true);
-			return Math.min(skipFormattingChars(afterValue, newPos), afterValue.length);
+			return placeAfter(digitsBefore - 1);
 		} else {
 			// Forward delete - position stays at the same digit count
 			// If we had 3 digits before cursor, position after digit 3
-			const targetDigit = digitsBefore;
-
-			if (targetDigit === 0) {
-				return 0;
-			}
-
-			// Position right after the target digit (don't skip spaces for forward delete)
-			const newPos = findNthRelevantPosition(afterValue, targetDigit, true);
-			return Math.min(skipFormattingChars(afterValue, newPos), afterValue.length);
+			return placeAfter(digitsBefore);
 		}
 	}
 
@@ -123,17 +119,14 @@ export const calculateCursorPosition = ({
 	// Find where we are in terms of relevant chars (+ and digits) in the *unformatted* value
 	// as it exists right after the browser applied the edit.
 	// (Using a cursor index from one string against another is a common source of caret drift.)
-	const inputValueForCursor = afterInputValue ?? afterValue;
-	const inputCursorForCursor = afterInputCursor ?? currentCursor ?? 0;
-	const digitsAfter = countRelevantUpTo(inputValueForCursor, inputCursorForCursor);
+	const digitsAfter = countRelevantUpTo(
+		afterInputValue ?? afterValue,
+		afterInputCursor ?? currentCursor ?? 0
+	);
 
 	// If we added digits, position after the last one added
-	if (digitsAfter > digitsBefore) {
-		const newPos = findNthRelevantPosition(afterValue, digitsAfter, true);
-		return Math.min(skipFormattingChars(afterValue, newPos), afterValue.length);
-	}
+	if (digitsAfter > digitsBefore) return placeAfter(digitsAfter);
 
 	// Default: try to maintain relative position
-	const newPos = findNthRelevantPosition(afterValue, digitsBefore, true);
-	return Math.min(skipFormattingChars(afterValue, newPos), afterValue.length);
+	return placeAfter(digitsBefore);
 };

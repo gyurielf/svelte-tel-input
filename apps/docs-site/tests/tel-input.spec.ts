@@ -145,9 +145,7 @@ test.describe('TelInput (demo)', () => {
 		await expect(input).toHaveValue('+1 215 456 7890');
 	});
 
-	test('backspace skips formatting characters (caret moves, value unchanged)', async ({
-		page
-	}) => {
+	test('backspace after a formatting space deletes the preceding digit', async ({ page }) => {
 		const input = page.getByTestId('tel-input');
 		await clearTelInput(input);
 		await input.pressSequentially('+12154567890', { delay: 30 });
@@ -176,12 +174,12 @@ test.describe('TelInput (demo)', () => {
 			return { value: el.value, selectionStart: el.selectionStart };
 		});
 
-		expect(after.value).toBe(before.value);
-		// Caret should have moved left over the formatting character.
-		expect(after.selectionStart).toBe(before.idx);
+		// One press deletes the "5" before the space; the caret stays before the "4".
+		expect(after.value).toBe('+1 214 567 890');
+		expect(after.selectionStart).toBe(5);
 	});
 
-	test('delete skips formatting characters (caret moves, value unchanged)', async ({ page }) => {
+	test('delete before a formatting space deletes the following digit', async ({ page }) => {
 		const input = page.getByTestId('tel-input');
 		await clearTelInput(input);
 		await input.pressSequentially('+12154567890', { delay: 30 });
@@ -210,8 +208,8 @@ test.describe('TelInput (demo)', () => {
 			return { value: el.value, selectionStart: el.selectionStart };
 		});
 
-		expect(after.value).toBe(before.value);
-		// Caret should have moved right over the formatting character.
+		// One press deletes the "4" after the space; the caret stays before the "5".
+		expect(after.value).toBe('+1 215 567 890');
 		expect(after.selectionStart).toBe(before.idx + 1);
 	});
 

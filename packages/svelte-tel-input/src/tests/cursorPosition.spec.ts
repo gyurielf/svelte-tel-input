@@ -391,5 +391,91 @@ describe('Cursor Position Utilities', () => {
 				expect(result).toBe(13);
 			});
 		});
+		describe('raw caret based placement', () => {
+			it('selection delete from 0 keeps the caret at 0', () => {
+				const result = calculateCursorPosition({
+					beforeValue: '201 555 0123',
+					beforeCursor: 0,
+					afterInputValue: '555 0123',
+					afterInputCursor: 0,
+					afterValue: '555 0123',
+					isDeletion: true,
+					deletionDirection: 'backward',
+					hasSelection: true
+				});
+				expect(result).toBe(0);
+			});
+
+			it('word delete puts the caret where the deleted group was', () => {
+				const result = calculateCursorPosition({
+					beforeValue: '201 555 0123',
+					beforeCursor: 7,
+					afterInputValue: '201  0123',
+					afterInputCursor: 4,
+					afterValue: '201 012 3',
+					isDeletion: true,
+					deletionDirection: 'backward',
+					hasSelection: false
+				});
+				expect(result).toBe(4);
+			});
+
+			it('delete to line start puts the caret at 0', () => {
+				const result = calculateCursorPosition({
+					beforeValue: '201 555 0123',
+					beforeCursor: 7,
+					afterInputValue: ' 0123',
+					afterInputCursor: 0,
+					afterValue: '012 3',
+					isDeletion: true,
+					deletionDirection: 'backward',
+					hasSelection: false
+				});
+				expect(result).toBe(0);
+			});
+
+			it('a non-digit typed at 0 keeps the caret at 0', () => {
+				const result = calculateCursorPosition({
+					beforeValue: '201 555 0123',
+					beforeCursor: 0,
+					afterInputValue: 'a201 555 0123',
+					afterInputCursor: 1,
+					afterValue: '201 555 0123',
+					isDeletion: false,
+					deletionDirection: null,
+					hasSelection: false
+				});
+				expect(result).toBe(0);
+			});
+
+			// Research R5 (HU, international format)
+			it('HU: deleting the selected "+36 20 " keeps the caret at 0', () => {
+				const result = calculateCursorPosition({
+					beforeValue: '+36 20 123 4567',
+					beforeCursor: 0,
+					afterInputValue: '123 4567',
+					afterInputCursor: 0,
+					afterValue: '1 234 567',
+					isDeletion: true,
+					deletionDirection: 'backward',
+					hasSelection: true
+				});
+				expect(result).toBe(0);
+			});
+
+			it('HU: word delete of "123" puts the caret before "4"', () => {
+				const result = calculateCursorPosition({
+					beforeValue: '+36 20 123 4567',
+					beforeCursor: 10,
+					afterInputValue: '+36 20  4567',
+					afterInputCursor: 7,
+					afterValue: '+36 20 456 7',
+					isDeletion: true,
+					deletionDirection: 'backward',
+					hasSelection: false
+				});
+				expect(result).toBe(7);
+			});
+		});
 	});
 });
