@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parse, normalizeToE164, pickCountries } from '../lib/utils/index.js';
+import { parsePhoneInput } from '../lib/utils/helpers.js';
+import { getCountryByIso2 } from '../lib/utils/countryHelpers.js';
 
 describe('parse()', () => {
 	it('parses a full E.164 number without a country hint', () => {
@@ -113,5 +115,49 @@ describe('pickCountries()', () => {
 		const result = pickCountries(['DE']);
 		expect(result).toHaveLength(1);
 		expect(result[0].iso2).toBe('DE');
+	});
+});
+
+describe('no silent truncation', () => {
+	it('normalizeToE164 returns null for an over-long national number', () => {
+		expect(normalizeToE164('20155501239999', 'US')).toBeNull();
+	});
+
+	it('parse reports TOO_LONG for an over-long international number', () => {
+		const result = parse('+362012345671234');
+		expect(result.isValid).toBe(false);
+		expect(result.validationError).toBe('TOO_LONG');
+	});
+
+	it('parse does not return a shortened, different number', () => {
+		expect(parse('+362012345671234').e164).not.toBe('+36201234567');
+	});
+
+	it('parse reports TOO_LONG (not INVALID) past 15 digits', () => {
+		const result = parse('+491234567890123456');
+		expect(result.isValid).toBe(false);
+		expect(result.validationError).toBe('TOO_LONG');
+	});
+
+	it('still normalizes a correct-length number (control)', () => {
+		expect(normalizeToE164('2015550123', 'US')).toBe('+12015550123');
+	});
+
+	it('field path and API path differ only in capping', () => {
+		const inRange: [string, 'US' | 'HU' | 'GB' | null][] = [
+			['+36201234567', null],
+			['2015550123', 'US'],
+			['07947123456', 'GB'],
+			['+3620', null]
+		];
+		for (const [raw, iso2] of inRange) {
+			const country = iso2 ? getCountryByIso2(iso2) : undefined;
+			expect(parse(raw, iso2)).toEqual(parsePhoneInput(raw, country));
+		}
+
+		// Over-long: the field path (default) caps, the API path reports.
+		const field = parsePhoneInput('+362012345671234', undefined);
+		expect(field.e164).toBe('+36201234567');
+		expect(parse('+362012345671234').validationError).toBe('TOO_LONG');
 	});
 });
