@@ -30,6 +30,8 @@ const isFormattingChar = (ch?: string): boolean => {
 	return !/[0-9+]/.test(ch);
 };
 
+const relevantCount = (s: string): number => (s.match(/[0-9+]/g) ?? []).length;
+
 export const telInputAction = (node: HTMLInputElement, params: TelInputActionParams) => {
 	registerListeners(node, params);
 	return {
@@ -40,7 +42,6 @@ export const telInputAction = (node: HTMLInputElement, params: TelInputActionPar
 			}
 		},
 		destroy() {
-			node.onkeydown = null;
 			node.onbeforeinput = null;
 			node.oninput = null;
 			inputState = null;
@@ -52,34 +53,12 @@ const registerListeners = (el: HTMLInputElement, params: TelInputActionParams) =
 	/**
 	 * Capture state before input changes
 	 */
-	el.onbeforeinput = (e: InputEvent) => {
+	el.onbeforeinput = () => {
 		inputState = {
 			beforeValue: el.value,
 			beforeCursor: el.selectionStart ?? 0,
 			beforeSelection: (el.selectionEnd ?? 0) - (el.selectionStart ?? 0)
 		};
-
-		// Handle formatting-char deletion - skip over spaces, hyphens, parentheses, etc.
-		const isBackspace = e.inputType === 'deleteContentBackward';
-		const isDelete = e.inputType === 'deleteContentForward';
-
-		if (isBackspace && inputState.beforeSelection === 0) {
-			const charBefore = el.value[inputState.beforeCursor - 1];
-			if (isFormattingChar(charBefore)) {
-				e.preventDefault();
-				const newPos = inputState.beforeCursor - 1;
-				el.setSelectionRange(newPos, newPos);
-			}
-		}
-
-		if (isDelete && inputState.beforeSelection === 0) {
-			const charAfter = el.value[inputState.beforeCursor];
-			if (isFormattingChar(charAfter)) {
-				e.preventDefault();
-				const newPos = inputState.beforeCursor + 1;
-				el.setSelectionRange(newPos, newPos);
-			}
-		}
 	};
 
 	/**
@@ -87,13 +66,6 @@ const registerListeners = (el: HTMLInputElement, params: TelInputActionParams) =
 	 */
 	el.oninput = (e: Event) => {
 		onInput(e as InputEvent, params, el);
-	};
-
-	/**
-	 * Handle special keys
-	 */
-	el.onkeydown = (e: KeyboardEvent) => {
-		onKeyDown(e, el);
 	};
 };
 
@@ -180,6 +152,29 @@ const onInput = (event: InputEvent, params: TelInputActionParams, node: HTMLInpu
 	let afterInput = userInput;
 	let afterCursor = currentCursor;
 	let normalizedInput = normalized;
+
+	// A deletion that removed only formatting (e.g. a non-cancelable Backspace over a
+	// space on mobile keyboards) also removes the adjacent digit, so the edit isn't a no-op.
+	if (
+		isDeletion(event.inputType) &&
+		state.beforeSelection === 0 &&
+		relevantCount(afterInput) === relevantCount(state.beforeValue)
+	) {
+		if (getDeletionDirection(event.inputType) === 'backward') {
+			let i = afterCursor - 1;
+			while (i >= 0 && isFormattingChar(afterInput[i])) i--;
+			if (i >= 0) {
+				afterInput = afterInput.slice(0, i) + afterInput.slice(i + 1);
+				afterCursor = i;
+			}
+		} else {
+			let i = afterCursor;
+			while (i < afterInput.length && isFormattingChar(afterInput[i])) i++;
+			if (i < afterInput.length)
+				afterInput = afterInput.slice(0, i) + afterInput.slice(i + 1);
+		}
+		normalizedInput = normalizeForLibphonenumber(afterInput);
+	}
 	const partialRejects: RejectDetail[] = [];
 
 	// Paste, drop and autofill. An extension (`ext. 45`, `x45`, `#45`, `;ext=45`) is
@@ -246,7 +241,9 @@ const onInput = (event: InputEvent, params: TelInputActionParams, node: HTMLInpu
 
 	// Update value and cursor
 	node.value = formattedInput;
-	node.setSelectionRange(newPosition, newPosition);
+	if (node.selectionStart !== newPosition || node.selectionEnd !== newPosition) {
+		node.setSelectionRange(newPosition, newPosition);
+	}
 
 	// Notify parent component, passing the already-computed parse so the
 	// component can reuse it instead of re-parsing the same input.
@@ -257,48 +254,4 @@ const onInput = (event: InputEvent, params: TelInputActionParams, node: HTMLInpu
 
 	// Part of a paste, drop or autofill was dropped: signal it once the kept part is in.
 	for (const detail of partialRejects) params.onReject?.(detail);
-};
-
-/**
- * Handle special keyboard events
- */
-const onKeyDown = (e: KeyboardEvent, el: HTMLInputElement) => {
-	if (!e.key) return;
-
-	const isBackspace = e.code === 'Backspace' || e.key === 'Backspace';
-	const isDelete = e.code === 'Delete' || e.key === 'Delete';
-
-	if (!isBackspace && !isDelete) return;
-
-	const cursor = el.selectionStart ?? 0;
-	const hasSelection = (el.selectionEnd ?? 0) - cursor > 0;
-
-	// Don't interfere if there's a selection
-	if (hasSelection) return;
-
-	// Skip over formatting characters on backspace/delete (spaces, hyphens, parentheses, etc).
-	if (isBackspace && cursor > 0) {
-		const charBefore = el.value[cursor - 1];
-		if (isFormattingChar(charBefore)) {
-			e.preventDefault();
-			let newPos = cursor - 1;
-			while (newPos > 0 && isFormattingChar(el.value[newPos - 1])) {
-				newPos--;
-			}
-			el.setSelectionRange(newPos, newPos);
-		}
-		return;
-	}
-
-	if (isDelete && cursor < el.value.length) {
-		const charAfter = el.value[cursor];
-		if (isFormattingChar(charAfter)) {
-			e.preventDefault();
-			let newPos = cursor + 1;
-			while (newPos < el.value.length && isFormattingChar(el.value[newPos])) {
-				newPos++;
-			}
-			el.setSelectionRange(newPos, newPos);
-		}
-	}
 };

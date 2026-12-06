@@ -70,41 +70,53 @@ describe('TelInput - Cursor Positioning Integration Tests', () => {
 
 			await waitFor(() => expect(input.value).toBe('215 456 7890'));
 
-			// Position cursor after the area code: "215 |456 7890"
+			// Caret inside a digit group: "215 4|56 7890" deletes just the 4
+			await user.click(input);
+			input.setSelectionRange(5, 5);
+			await user.keyboard('{Backspace}');
+
+			expect(input.value).toBe('215 567 890');
+			expect(input.selectionStart).toBe(4);
+		});
+
+		it('backspace after a space deletes the preceding digit', async () => {
+			const { getByTestId } = render(TelInput, { props: { value: '', country: 'US' } });
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			await user.type(input, '2154567');
+			expect(input.value).toBe('215 456 7');
 			input.setSelectionRange(4, 4);
 			await user.keyboard('{Backspace}');
 
-			expect(input.value).toContain('456');
+			expect(input.value).toBe('214 567');
+			expect(input.selectionStart).toBe(2);
 		});
 
-		it('should skip spaces when backspacing', async () => {
-			const { getByTestId } = render(TelInput, {
-				props: { value: '+12154567890', country: 'US' }
-			});
+		it('HU: backspace between the space and the 4 deletes the 3 in one press', async () => {
+			const { getByTestId } = render(TelInput, { props: { value: '', country: 'HU' } });
 			const input = getByTestId('tel-input') as HTMLInputElement;
 
-			await waitFor(() => expect(input.value).toBe('+1 215 456 7890'));
-			// Position cursor right after the space: "+1 |215-..."
-			input.setSelectionRange(3, 3);
+			await user.type(input, '+36301234567');
+			expect(input.value).toBe('+36 30 123 4567');
+			input.setSelectionRange(11, 11);
+			await user.keyboard('{Backspace}');
 
-			// Simulate beforeinput and keydown events
-			const beforeInputEvent = new InputEvent('beforeinput', {
-				bubbles: true,
-				cancelable: true,
-				inputType: 'deleteContentBackward'
-			});
-			input.dispatchEvent(beforeInputEvent);
+			expect(input.value).toBe('+36 30 124 567');
+			expect(input.selectionStart).toBe(9);
+		});
 
-			const keydownEvent = new KeyboardEvent('keydown', {
-				key: 'Backspace',
-				code: 'Backspace',
-				bubbles: true,
-				cancelable: true
-			});
-			input.dispatchEvent(keydownEvent);
+		it('backspace right after the dial code deletes its last digit (no exception)', async () => {
+			const { getByTestId } = render(TelInput, { props: { value: '', country: 'HU' } });
+			const input = getByTestId('tel-input') as HTMLInputElement;
 
-			// Cursor should not get stuck on the space
-			expect(input.selectionStart).toBeLessThanOrEqual(3);
+			await user.type(input, '+36301234567');
+			input.setSelectionRange(4, 4);
+			await user.keyboard('{Backspace}');
+
+			expect(input.value.replace(/\D/g, '')).toBe('3301234567');
+			expect(input.value.slice(0, input.selectionStart ?? 0).replace(/[^\d+]/g, '')).toBe(
+				'+3'
+			);
 		});
 	});
 
@@ -126,27 +138,30 @@ describe('TelInput - Cursor Positioning Integration Tests', () => {
 			expect(input.value).not.toBe('215 456 7890');
 		});
 
-		it('should skip spaces when deleting forward', async () => {
-			const { getByTestId } = render(TelInput, {
-				props: { value: '+12154567890', country: 'US' }
-			});
+		it('delete before a space deletes the following digit', async () => {
+			const { getByTestId } = render(TelInput, { props: { value: '', country: 'US' } });
 			const input = getByTestId('tel-input') as HTMLInputElement;
 
-			await waitFor(() => expect(input.value).toBe('+1 215 456 7890'));
-			await user.click(input);
-			// Position cursor just after "+1" (before the space)
-			input.setSelectionRange(2, 2);
+			await user.type(input, '2154567');
+			expect(input.value).toBe('215 456 7');
+			input.setSelectionRange(3, 3);
+			await user.keyboard('{Delete}');
 
-			const keydownEvent = new KeyboardEvent('keydown', {
-				key: 'Delete',
-				code: 'Delete',
-				bubbles: true,
-				cancelable: true
-			});
-			input.dispatchEvent(keydownEvent);
+			expect(input.value).toBe('215 567');
+			expect(input.value.slice(0, input.selectionStart ?? 0).replace(/\D/g, '')).toBe('215');
+		});
 
-			// Cursor should skip formatting chars
-			expect(input.selectionStart).toBeGreaterThanOrEqual(2);
+		it('HU: delete between the 3 and the space deletes the 4 in one press', async () => {
+			const { getByTestId } = render(TelInput, { props: { value: '', country: 'HU' } });
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			await user.type(input, '+36301234567');
+			expect(input.value).toBe('+36 30 123 4567');
+			input.setSelectionRange(10, 10);
+			await user.keyboard('{Delete}');
+
+			expect(input.value).toBe('+36 30 123 567');
+			expect(input.selectionStart).toBe(11);
 		});
 	});
 
@@ -286,6 +301,47 @@ describe('TelInput - Cursor Positioning Integration Tests', () => {
 		});
 	});
 
+	describe('Multi-character edits and non-cancelable deletes', () => {
+		it('keeps the caret at 0 after deleting a selection from the start', async () => {
+			const { getByTestId } = render(TelInput, { props: { value: '', country: 'US' } });
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			await user.type(input, '2015550123');
+			expect(input.value).toBe('201 555 0123');
+			input.setSelectionRange(0, 3);
+			await user.keyboard('{Backspace}');
+
+			expect(input.value).toBe('555 012 3');
+			expect(input.selectionStart).toBe(0);
+		});
+
+		it('a non-cancelable Backspace over a space deletes the preceding digit', async () => {
+			const { getByTestId } = render(TelInput, { props: { value: '', country: 'US' } });
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			await user.type(input, '2154567');
+			expect(input.value).toBe('215 456 7');
+			input.setSelectionRange(4, 4);
+
+			// Mobile keyboards: `beforeinput` can't be cancelled, so the browser deletes the space.
+			input.dispatchEvent(
+				new InputEvent('beforeinput', {
+					bubbles: true,
+					cancelable: false,
+					inputType: 'deleteContentBackward'
+				})
+			);
+			input.value = '215456 7';
+			input.setSelectionRange(3, 3);
+			input.dispatchEvent(
+				new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' })
+			);
+
+			expect(input.value).toBe('214 567');
+			expect(input.selectionStart).toBe(2);
+		});
+	});
+
 	describe('Cross-browser Compatibility', () => {
 		it('should handle IME input (composition)', async () => {
 			const { getByTestId } = render(TelInput, { props: { value: '', country: 'US' } });
@@ -301,7 +357,7 @@ describe('TelInput - Cursor Positioning Integration Tests', () => {
 			input.dispatchEvent(compositionEnd);
 
 			// Should still format correctly
-			expect(input.value.length).toBeGreaterThan(0);
+			expect(input.value).toBe('21');
 		});
 
 		it('should handle touch input', async () => {
