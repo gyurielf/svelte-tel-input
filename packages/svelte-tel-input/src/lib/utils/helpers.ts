@@ -51,7 +51,25 @@ export const normalizeForLibphonenumber = (input: string): string => {
 	return value;
 };
 
-const capToMaxValidLength = (input: string, defaultCountryIso2?: string): string => {
+// An extension marker followed by the extension digits at the very end of the text:
+// `;ext=45`, `ext. 45`, `extension 45`, `x45` (after a space, digit or punctuation)
+// and `#45`. The digits must run to the end, so letters inside a vanity number such
+// as `1-800-NEXT-DAY` are not mistaken for a marker.
+const EXTENSION_RE =
+	/\s*(?:;\s*ext\s*=|\b(?:extension|extn|ext)\b\.?|(?<=[\s\d.)-])x|#)\s*[:.]?\s*\d{1,10}\s*#?\s*$/i;
+
+/**
+ * Split raw text (e.g. a paste) at a trailing extension marker. `number` is the
+ * text before the marker; `extension` is the cut-off part, trimmed, or `null` when
+ * there is no extension.
+ */
+export const splitExtension = (raw: string): { number: string; extension: string | null } => {
+	const match = EXTENSION_RE.exec(raw);
+	if (!match || !/\d/.test(raw.slice(0, match.index))) return { number: raw, extension: null };
+	return { number: raw.slice(0, match.index), extension: match[0].trim() };
+};
+
+export const capToMaxValidLength = (input: string, defaultCountryIso2?: string): string => {
 	let capped = input;
 
 	const hasPlus = capped.startsWith('+');

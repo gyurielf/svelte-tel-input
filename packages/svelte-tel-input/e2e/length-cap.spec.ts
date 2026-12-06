@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { clearEvents, input, openHarness, readEvents, readState } from './harness.js';
 
 test.describe('length cap', () => {
@@ -59,5 +59,65 @@ test.describe('length cap', () => {
 		expect((await readState(page)).value).toBe('+36201234568');
 		const events = await readEvents(page);
 		expect(events.some((e) => e.name === 'reject')).toBe(false);
+	});
+});
+
+// Real clipboard paste (Ctrl/Cmd+V), so the browser fires `insertFromPaste` itself.
+test.describe('over-long paste and extensions', () => {
+	test.beforeEach(async ({ context }) => {
+		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	});
+
+	const paste = async (page: Page, text: string) => {
+		await page.evaluate((t) => navigator.clipboard.writeText(t), text);
+		await input(page).press('ControlOrMeta+V');
+	};
+
+	test('a paste into the middle of a full number is rejected as a whole', async ({ page }) => {
+		await openHarness(page, { country: 'HU' });
+		await input(page).pressSequentially('+36201234567');
+		await clearEvents(page);
+
+		await input(page).evaluate((el: HTMLInputElement) => {
+			el.focus();
+			el.setSelectionRange(7, 7);
+		});
+		await paste(page, '99');
+
+		await expect(input(page)).toHaveValue('+36 20 123 4567');
+		expect(await input(page).evaluate((el: HTMLInputElement) => el.selectionStart)).toBe(7);
+		expect((await readState(page)).value).toBe('+36201234567');
+		expect(await readEvents(page)).toEqual([
+			{ name: 'reject', args: [{ reason: 'TOO_LONG', source: 'paste', rejected: '99' }] }
+		]);
+	});
+
+	test('an over-long paste into an empty field is trimmed and signalled', async ({ page }) => {
+		await openHarness(page, { country: 'HU' });
+		await input(page).focus();
+		await paste(page, '+36201234567999');
+
+		await expect(input(page)).toHaveValue('+36 20 123 4567');
+		expect((await readState(page)).value).toBe('+36201234567');
+		const rejects = (await readEvents(page)).filter((e) => e.name === 'reject');
+		expect(rejects).toEqual([
+			{ name: 'reject', args: [{ reason: 'TOO_LONG', source: 'paste', rejected: '999' }] }
+		]);
+	});
+
+	test('an extension is cut off a pasted number and signalled', async ({ page }) => {
+		await openHarness(page, { country: 'US' });
+		await input(page).focus();
+		await paste(page, '+1 202 555 0123 ext. 45');
+
+		await expect(input(page)).toHaveValue('+1 202 555 0123');
+		expect((await readState(page)).value).toBe('+12025550123');
+		const rejects = (await readEvents(page)).filter((e) => e.name === 'reject');
+		expect(rejects).toEqual([
+			{
+				name: 'reject',
+				args: [{ reason: 'EXTENSION', source: 'paste', rejected: 'ext. 45' }]
+			}
+		]);
 	});
 });

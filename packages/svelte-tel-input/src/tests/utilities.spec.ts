@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parse, normalizeToE164, pickCountries } from '../lib/utils/index.js';
-import { parsePhoneInput } from '../lib/utils/helpers.js';
+import { parsePhoneInput, splitExtension } from '../lib/utils/helpers.js';
 import { getCountryByIso2 } from '../lib/utils/countryHelpers.js';
 
 describe('parse()', () => {
@@ -169,4 +169,26 @@ describe('length capping', () => {
 		});
 		expect(res.validationError).not.toBe('TOO_LONG');
 	});
+});
+
+describe('splitExtension()', () => {
+	it.each([
+		['+1 202 555 0123 ext. 45', '+1 202 555 0123', 'ext. 45'],
+		['+1 202 555 0123 ext 45', '+1 202 555 0123', 'ext 45'],
+		['+1 202 555 0123 extension 45', '+1 202 555 0123', 'extension 45'],
+		['+1 202 555 0123 x45', '+1 202 555 0123', 'x45'],
+		['+12025550123x45', '+12025550123', 'x45'],
+		['+36 20 123 4567 #12', '+36 20 123 4567', '#12'],
+		['tel:+12025550123;ext=45', 'tel:+12025550123', ';ext=45'],
+		['+1 202 555 0123 EXT. 45', '+1 202 555 0123', 'EXT. 45']
+	])('cuts %s at the marker', (raw, number, extension) => {
+		expect(splitExtension(raw)).toEqual({ number, extension });
+	});
+
+	it.each(['+1 202 555 0123', '+1-800-NEXT-DAY', '1-800-FLOWERS', 'x45', '', '20 123'])(
+		'leaves %s alone',
+		(raw) => {
+			expect(splitExtension(raw)).toEqual({ number: raw, extension: null });
+		}
+	);
 });

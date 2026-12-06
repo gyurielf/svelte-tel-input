@@ -1,6 +1,12 @@
 import type { CountryCode, PreParsed, RejectDetail } from '#lib/types/index.js';
 import { getCountryByIso2 } from '#lib/utils/countryHelpers.js';
-import { parsePhoneInput, normalizeForLibphonenumber, isTooLong } from '#lib/utils/helpers.js';
+import {
+	parsePhoneInput,
+	normalizeForLibphonenumber,
+	isTooLong,
+	capToMaxValidLength,
+	splitExtension
+} from '#lib/utils/helpers.js';
 import { calculateCursorPosition } from '../cursorPosition.js';
 
 interface TelInputActionParams {
@@ -107,6 +113,41 @@ const getDeletionDirection = (inputType?: string): 'forward' | 'backward' | null
 };
 
 /**
+ * Bulk insertions: the user's intent is "put this number in", so they get their own
+ * length and extension handling. Autofill is assumed to arrive as
+ * `insertReplacementText`; what each browser emits is unverified.
+ */
+const BULK_SOURCES: Record<string, RejectDetail['source']> = {
+	insertFromPaste: 'paste',
+	insertFromDrop: 'drop',
+	insertReplacementText: 'autofill'
+};
+
+/**
+ * Split the edited value into the untouched text before and after the edit and the
+ * inserted text, using the value and selection captured in `beforeinput`. Without a
+ * usable before-state the whole value counts as inserted into an empty field.
+ */
+const splitEdit = (state: InputState | null, after: string) => {
+	if (state) {
+		const prefix = state.beforeValue.slice(0, state.beforeCursor);
+		const suffix = state.beforeValue.slice(state.beforeCursor + state.beforeSelection);
+		if (
+			after.length >= prefix.length + suffix.length &&
+			after.startsWith(prefix) &&
+			after.endsWith(suffix)
+		) {
+			return {
+				prefix,
+				inserted: after.slice(prefix.length, after.length - suffix.length),
+				suffix
+			};
+		}
+	}
+	return { prefix: '', inserted: after, suffix: '' };
+};
+
+/**
  * Main input handler
  */
 const onInput = (event: InputEvent, params: TelInputActionParams, node: HTMLInputElement) => {
@@ -126,8 +167,8 @@ const onInput = (event: InputEvent, params: TelInputActionParams, node: HTMLInpu
 
 	// A typed character that would make the number too long is rejected, as with
 	// native `maxlength`: restore the previous value and caret, and skip the handler
-	// because the value did not change. Paste, drop and autofill fall through and
-	// are trimmed by `parsePhoneInput` instead. Keep this check before any cursor maths.
+	// because the value did not change. Paste, drop and autofill have their own branch
+	// below. Keep both checks before any cursor maths.
 	if (event.inputType === 'insertText' && inputState && isTooLong(normalized, countryObj?.iso2)) {
 		node.value = state.beforeValue;
 		node.setSelectionRange(state.beforeCursor, state.beforeCursor + state.beforeSelection);
@@ -136,12 +177,57 @@ const onInput = (event: InputEvent, params: TelInputActionParams, node: HTMLInpu
 		return;
 	}
 
-	const details = parsePhoneInput(normalized, countryObj);
+	let afterInput = userInput;
+	let afterCursor = currentCursor;
+	let normalizedInput = normalized;
+	const partialRejects: RejectDetail[] = [];
+
+	// Paste, drop and autofill. An extension (`ext. 45`, `x45`, `#45`, `;ext=45`) is
+	// cut at its marker before parsing, so its digits never merge into the number. If
+	// the result is too long, a mid-number insertion is rejected as a whole (trimming
+	// the end would store a different number than the one on screen), while an
+	// insertion at the end is trimmed from the end. Both are signalled with `onReject`.
+	const bulkSource = event.inputType ? BULK_SOURCES[event.inputType] : undefined;
+	if (bulkSource) {
+		const { prefix, inserted, suffix } = splitEdit(inputState, userInput);
+		const { number, extension } = splitExtension(inserted);
+		if (extension !== null) {
+			afterInput = prefix + number + suffix;
+			afterCursor = prefix.length + number.length;
+			normalizedInput = normalizeForLibphonenumber(afterInput);
+		}
+
+		const lengthCountry = normalizedInput.startsWith('+') ? undefined : countryObj?.iso2;
+		const tooLong = isTooLong(normalizedInput, countryObj?.iso2);
+		if (tooLong && /\d/.test(suffix)) {
+			node.value = state.beforeValue;
+			node.setSelectionRange(state.beforeCursor, state.beforeCursor + state.beforeSelection);
+			inputState = null;
+			params.onReject?.({ reason: 'TOO_LONG', source: bulkSource, rejected: inserted });
+			return;
+		}
+
+		if (extension !== null) {
+			partialRejects.push({ reason: 'EXTENSION', source: bulkSource, rejected: extension });
+		}
+		if (tooLong) {
+			const kept = capToMaxValidLength(normalizedInput, lengthCountry);
+			partialRejects.push({
+				reason: 'TOO_LONG',
+				source: bulkSource,
+				rejected: normalizedInput.slice(kept.length)
+			});
+		}
+	}
+
+	const details = parsePhoneInput(normalizedInput, countryObj);
 
 	// Display formatting:
 	// - When `spaces` is true, show formatted-as-you-type output (national or intl)
 	// - When `spaces` is false, show unformatted normalized input (keeps optional leading '+')
-	const formattedInput = params.spaces ? (details.formattedNumber ?? normalized) : normalized;
+	const formattedInput = params.spaces
+		? (details.formattedNumber ?? normalizedInput)
+		: normalizedInput;
 
 	// Calculate new cursor position
 	const deletionDir = getDeletionDirection(event.inputType);
@@ -150,8 +236,8 @@ const onInput = (event: InputEvent, params: TelInputActionParams, node: HTMLInpu
 	const newPosition = calculateCursorPosition({
 		beforeValue: state.beforeValue,
 		beforeCursor: state.beforeCursor,
-		afterInputValue: userInput,
-		afterInputCursor: currentCursor,
+		afterInputValue: afterInput,
+		afterInputCursor: afterCursor,
 		afterValue: formattedInput,
 		isDeletion: isDeletion(event.inputType),
 		deletionDirection: deletionDir,
@@ -168,6 +254,9 @@ const onInput = (event: InputEvent, params: TelInputActionParams, node: HTMLInpu
 
 	// Clear state
 	inputState = null;
+
+	// Part of a paste, drop or autofill was dropped: signal it once the kept part is in.
+	for (const detail of partialRejects) params.onReject?.(detail);
 };
 
 /**
