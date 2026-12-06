@@ -23,3 +23,27 @@ jobs:
                   cache: pnpm
             - run: pnpm install --no-frozen-lockfile
             - run: pnpm test
+    e2e-lib:
+        # Library harness (packages/svelte-tel-input/src/routes/harness). Runs here, not
+        # against the Vercel preview: Vercel only deploys apps/docs-site.
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@v4
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22.x
+                  cache: pnpm
+            - run: pnpm install --no-frozen-lockfile
+            - name: Install Playwright browsers
+              run: pnpm --filter svelte-tel-input exec playwright install --with-deps chromium
+            - name: Run library e2e tests
+              run: pnpm --filter svelte-tel-input test:e2e
+            - name: Upload Playwright report
+              if: always()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: playwright-report-lib
+                  path: packages/svelte-tel-input/playwright-report/
+                  retention-days: 7
