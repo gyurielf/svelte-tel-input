@@ -41,7 +41,7 @@ describe('TelInput Component', () => {
 			replacementE164: '+447947123457',
 			inputVariants: [
 				{ typed: '+447947123456', displayedAs: '+44 7947 123456', e164: '+447947123456' }, // E.164 with +
-				{ typed: '07947123456', displayedAs: '7947 123456', e164: '+447947123456' }, // national + trunk (0) — lib strips the 0 trunk
+				{ typed: '07947123456', displayedAs: '07947 123456', e164: '+447947123456' }, // national + trunk (0) — typed 0 kept (D1)
 				{ typed: '7947123456', displayedAs: '7947 123456', e164: '+447947123456' } // national, no trunk
 			]
 		}
@@ -76,6 +76,28 @@ describe('TelInput Component', () => {
 			await fireUserEvent.type(input, '215');
 			expect(input.value).toBe('215');
 			expect(input.selectionStart).toBe(input.value.length);
+		});
+
+		it('GG: typing a mobile number keeps the digits and stores the mobile E.164', async () => {
+			const mockValueChange = vi.fn();
+			const { getByTestId } = render(TelInput, {
+				props: { value: '', country: 'GG', onValueChange: mockValueChange }
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			await fireUserEvent.type(input, '07781123456');
+			expect(input.value).toBe('07781 123456');
+			expect(mockValueChange.mock.calls.at(-1)?.[0]).toBe('+447781123456');
+		});
+
+		it('GB: the typed trunk 0 stays while typing', async () => {
+			const { getByTestId } = render(TelInput, {
+				props: { value: '', country: 'GB' }
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			await fireUserEvent.type(input, '07');
+			expect(input.value).toBe('07');
 		});
 	});
 
