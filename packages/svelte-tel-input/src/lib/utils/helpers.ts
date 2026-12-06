@@ -108,13 +108,19 @@ export const toNationalFormat = (
 	return spaces ? national : national.replace(/\s/g, '');
 };
 
-export const parsePhoneInput = (input: string, country: Country | undefined): DetailedValue => {
+export const parsePhoneInput = (
+	input: string,
+	country: Country | undefined,
+	{ capLength = true }: { capLength?: boolean } = {}
+): DetailedValue => {
 	const normalized = normalizeForLibphonenumber(input);
 	const defaultCountryIso2 = country?.iso2;
-	const capped = capToMaxValidLength(
-		normalized,
-		normalized.startsWith('+') ? undefined : defaultCountryIso2
-	);
+	const capped = capLength
+		? capToMaxValidLength(
+				normalized,
+				normalized.startsWith('+') ? undefined : defaultCountryIso2
+			)
+		: normalized;
 
 	const asYouType = new AsYouType({
 		defaultCountry: country?.iso2,
@@ -214,10 +220,12 @@ export const parsePhoneInput = (input: string, country: Country | undefined): De
  * @param raw     - The raw input (E.164, national, or incomplete).
  * @param country - Optional ISO 3166-1 alpha-2 country code used as the
  *                  default country when the number has no leading `+`.
+ *
+ * Never truncates: over-long input is reported as `TOO_LONG`.
  */
 export const parse = (raw: string, country?: CountryCode | null): DetailedValue => {
 	const countryObj = country ? getCountryByIso2(country) : undefined;
-	return parsePhoneInput(raw, countryObj);
+	return parsePhoneInput(raw, countryObj, { capLength: false });
 };
 
 /**

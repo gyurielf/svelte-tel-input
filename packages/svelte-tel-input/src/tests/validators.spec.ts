@@ -83,3 +83,13 @@ describe('validateTelInput()', () => {
 		});
 	});
 });
+
+describe('validateTelInput() over-long input', () => {
+	it('reports TOO_LONG for an over-long international number', () => {
+		expect(validateTelInput('+362012345671234')).toBe('TOO_LONG');
+	});
+
+	it('reports TOO_LONG for an over-long national number', () => {
+		expect(validateTelInput('20155501239999', { country: 'US' })).toBe('TOO_LONG');
+	});
+});
