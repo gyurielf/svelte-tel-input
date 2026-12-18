@@ -11,6 +11,7 @@
 		resolveValidationPolicy,
 		type ValidationEvent
 	} from '#lib/utils/validationPolicy.js';
+	import { isEffectivelyEmpty, resolveValidationError } from '#lib/utils/validation.js';
 	import type {
 		CountryCode,
 		TelInputOptions,
@@ -253,26 +254,18 @@
 		parseValid: boolean,
 		resolvedCountry: CountryCode | null | undefined,
 		currentCountry: CountryCode | null | undefined = country
-	): ValidationError => {
-		if (isEmpty) return required ? 'REQUIRED' : null;
-
-		if (
-			combinedOptions.lockCountry &&
-			currentCountry != null &&
-			resolvedCountry != null &&
-			resolvedCountry !== currentCountry
-		) {
-			return 'COUNTRY_NOT_ALLOWED';
-		}
-
-		const allowed = combinedOptions.allowedCountries;
-		if (allowed?.length && resolvedCountry != null && !allowed.includes(resolvedCountry)) {
-			return 'COUNTRY_NOT_ALLOWED';
-		}
-		if (parseValid) return null;
-		// Use the granular error from detailedValue when available
-		return detailedValue?.validationError ?? 'INVALID';
-	};
+	): ValidationError =>
+		resolveValidationError({
+			isEmpty,
+			isPhoneValid: parseValid,
+			// The granular reason from detailedValue, when available.
+			phoneError: detailedValue?.validationError ?? null,
+			resolvedCountry,
+			currentCountry,
+			required,
+			allowedCountries: combinedOptions.allowedCountries,
+			lockCountry: combinedOptions.lockCountry
+		});
 
 	const applyValidity = (
 		isEmpty: boolean,
@@ -307,7 +300,7 @@
 
 	// The live result, whatever `validateOn` says (the "truth" layer).
 	const liveError = $derived.by((): ValidationError => {
-		if (!/[0-9+]/.test(inputValue)) return getValidationError(true, false, country);
+		if (isEffectivelyEmpty(inputValue)) return getValidationError(true, false, country);
 		return getValidationError(
 			false,
 			detailedValue?.isPhoneValid ?? false,
@@ -438,8 +431,8 @@
 		}
 
 		// Treat input with no digits and no '+' as empty (e.g. "", whitespace-only, letters-only)
-		const isEffectivelyEmpty = !/[0-9+]/.test(rawInput);
-		if (isEffectivelyEmpty) {
+		const isEmptyInput = isEffectivelyEmpty(rawInput);
+		if (isEmptyInput) {
 			applyValidity(true, false, country, country, event);
 			value = '';
 			_lastWrittenValue = ''; // stamp

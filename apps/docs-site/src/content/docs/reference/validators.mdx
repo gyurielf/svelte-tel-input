@@ -29,8 +29,13 @@ interface TelValidatorOptions {
   required?: boolean;              // default: false
   allowedCountries?: CountryCode[];
   country?: CountryCode | null;   // hint for numbers without '+'
+  lockCountry?: boolean;           // default: false. Reject numbers from a country other than `country`
 }
 ```
+
+`validateTelInput` applies the same rules in the same order as `<TelInput>`: empty, then `lockCountry`, then `allowedCountries`, then number validity. A number from a disallowed country is reported as `'COUNTRY_NOT_ALLOWED'` even while it is still incomplete.
+
+An empty or whitespace-only string counts as empty: `null`, or `'REQUIRED'` when `required` is set. A string with no digits at all, such as `'not-a-phone'`, is `'INVALID'`. The component never submits such a value (it clears it to `''`), so on the server it is treated as bad input rather than an empty field.
 
 ## Framework examples
 

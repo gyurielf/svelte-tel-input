@@ -11,6 +11,41 @@ describe('validateTelInput()', () => {
 		it('returns "REQUIRED" for empty string when required', () => {
 			expect(validateTelInput('', { required: true })).toBe('REQUIRED');
 		});
+
+		it('returns null for whitespace-only input when not required', () => {
+			expect(validateTelInput('   ')).toBeNull();
+		});
+
+		it('returns "REQUIRED" for whitespace-only input when required', () => {
+			expect(validateTelInput('   ', { required: true })).toBe('REQUIRED');
+		});
+	});
+
+	describe('rule order (same as the component)', () => {
+		it('reports a disallowed country before an incomplete number', () => {
+			// A partial GB number: invalid (TOO_SHORT), but its country is known.
+			expect(validateTelInput('07947', { country: 'GB', allowedCountries: ['US'] })).toBe(
+				'COUNTRY_NOT_ALLOWED'
+			);
+		});
+	});
+
+	describe('lockCountry', () => {
+		it('returns "COUNTRY_NOT_ALLOWED" for a number from another country', () => {
+			expect(validateTelInput('+447947123456', { lockCountry: true, country: 'HU' })).toBe(
+				'COUNTRY_NOT_ALLOWED'
+			);
+		});
+
+		it('returns null for a valid number from the locked country', () => {
+			expect(
+				validateTelInput('+36201234567', { lockCountry: true, country: 'HU' })
+			).toBeNull();
+		});
+
+		it('has no effect without a country', () => {
+			expect(validateTelInput('+447947123456', { lockCountry: true })).toBeNull();
+		});
 	});
 
 	describe('valid numbers', () => {
