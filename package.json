@@ -31,6 +31,7 @@
 	"scripts": {
 		"build:apps": "pnpm -r --filter=./apps/* build",
 		"dev:apps": "pnpm -r --filter=./apps/* dev",
+		"dev:lib": "pnpm --filter svelte-tel-input dev",
 		"preview:apps": "pnpm -r --filter=./apps/* preview",
 		"changeset:publish": "changeset publish",
 		"changeset:version": "changeset version && pnpm -r generate:version && git add --all",

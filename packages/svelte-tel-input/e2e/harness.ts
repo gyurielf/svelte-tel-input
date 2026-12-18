@@ -9,6 +9,8 @@ export type HarnessState = {
 	valid: unknown;
 	validationError: unknown;
 	detailedValue: unknown;
+	/** The live result (`bind:validity`); absent until the component writes it. */
+	validity?: { valid: boolean; error: string | null };
 };
 
 export type HarnessEvent = { name: string; args: unknown[] };
@@ -16,9 +18,10 @@ export type HarnessEvent = { name: string; args: unknown[] };
 export async function openHarness(
 	page: Page,
 	props: Record<string, unknown> = {},
-	opts: { count?: number; undef?: string[] } = {}
+	opts: { count?: number; undef?: string[]; form?: boolean } = {}
 ): Promise<void> {
 	const params = new URLSearchParams({ props: JSON.stringify(props) });
+	if (opts.form) params.set('form', '1');
 	if (opts.count !== undefined) params.set('count', String(opts.count));
 	if (opts.undef?.length) params.set('undef', opts.undef.join(','));
 	await page.goto(`/harness?${params.toString()}`);

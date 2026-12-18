@@ -49,6 +49,8 @@ export interface DetailedValue {
 export interface PreParsed {
 	detail: DetailedValue;
 	countryIso2: CountryCode | null;
+	/** Set when the edit was a paste, drop or autofill: a finished entry. */
+	source?: 'paste' | 'drop' | 'autofill';
 }
 
 /**
@@ -99,6 +101,39 @@ export type ValidationError =
 	| 'INVALID'
 	| null;
 
+/** Custom validation timing for `TelInputOptions.validateOn`. */
+export interface ValidationTiming {
+	/**
+	 * The earliest event that may show a new error; later events may too
+	 * (`'input'` → `'blur'` → `'submit'`, where submit is `api.checkValidity()`
+	 * or a native form submit). A paste, drop or autofill counts as a blur.
+	 * After the first submit, `'submit'` acts as `'blur'`.
+	 */
+	raise: 'input' | 'blur' | 'submit';
+	/**
+	 * When an error that is already shown may clear or change. With `'input'`,
+	 * the error stays and updates while the user types, and clears as soon as
+	 * the number is valid.
+	 */
+	clear: 'input' | 'blur';
+	/**
+	 * Raise errors that more typing can't fix while typing, even before the
+	 * field is touched: `TOO_LONG`, `INVALID_COUNTRY`, `COUNTRY_NOT_ALLOWED`, and
+	 * any error once the number has reached its maximum length. `'eager'` turns
+	 * this on.
+	 * @default false
+	 */
+	unfixableOnInput?: boolean;
+}
+
+/** The live validity, as `validity` and `api.getValidity()` give it. */
+export interface TelInputValidity {
+	/** `false` while the number is invalid, the field is empty and required, or `customError` is set. */
+	valid: boolean;
+	/** The phone number's own error code (including `REQUIRED`), `null` when it has none. */
+	error: ValidationError;
+}
+
 export interface TelInputOptions {
 	/**
 	 * It generates a placeholder into your input for the selected country. E.g. if the country is `US`, the placeholder will be `201 555 0123` by default.
@@ -113,10 +148,33 @@ export interface TelInputOptions {
 	 */
 	spaces?: boolean;
 	/**
-	 * Control when validation is triggered.
-	 * @default 'always'
+	 * When validation results are reported to `valid` / `validationError`,
+	 * `aria-invalid` and `onValidityChange`. `detailedValue` is always live.
+	 *
+	 * - `'eager'`: errors appear on blur (or paste / autofill) and clear as soon
+	 *   as they are fixed. While typing, only errors more typing can't fix appear.
+	 * - `'blur'`: errors appear and clear on blur.
+	 * - `'submit'`: errors appear on submit, then behave like `'eager'`'s.
+	 * - `'always'`: every keystroke and blur (the default before v5).
+	 * - `'input'`: every keystroke.
+	 * - `{ raise, clear }`: custom timing, see {@link ValidationTiming}.
+	 *
+	 * Except for `'always'` and `'input'`, `REQUIRED` only appears after the
+	 * first submit (`api.checkValidity()` or a native form submit).
+	 * Use `validity` for the live result, e.g. to enable a submit button.
+	 * @default 'eager'
 	 */
-	validateOn?: 'input' | 'blur' | 'always';
+	validateOn?: 'eager' | 'blur' | 'submit' | 'always' | 'input' | ValidationTiming;
+	/**
+	 * Take part in the browser's constraint validation: the input's custom validity
+	 * follows the live result, so a native form submit is blocked while the number
+	 * is invalid (and `:invalid` / `:user-invalid` match). `REQUIRED` is left to the
+	 * native `required` attribute and its localized message. Pass a function to set
+	 * the message the browser shows; `true` uses `'Invalid phone number'`.
+	 * `customError`, when set, is always used as the message.
+	 * @default false
+	 */
+	nativeValidation?: boolean | ((error: Exclude<ValidationError, null>) => string);
 	/**
 	 * Restrict validation to a specific set of countries.
 	 * When provided, any resolved country that is not in this list will cause
@@ -165,10 +223,30 @@ export interface Props extends HTMLInputAttributes {
 	defaultCountry?: CountryCode | null;
 	/** Detailed parse of the E164 phone number */
 	detailedValue?: Readonly<Partial<DetailedValue> | null>;
-	/** Validity of the input based on the config settings. */
+	/**
+	 * What the field shows: `false` while an error is shown (timed by
+	 * `options.validateOn`) or `customError` is set. Drives `aria-invalid`.
+	 * Not the live result: use `validity` to gate a submit.
+	 */
 	valid?: boolean;
-	/** The reason the current value is invalid, or `null` when valid. */
+	/** The error the field shows (timed by `options.validateOn`), or `null`. */
 	validationError?: Readonly<ValidationError>;
+	/**
+	 * The live validity, whatever `options.validateOn` says: updated on every
+	 * change, includes `REQUIRED` for an empty required field, and is invalid
+	 * while `customError` is set. Bind it to enable a submit button or feed a
+	 * form library. Read-only: the component overwrites it.
+	 */
+	validity?: TelInputValidity;
+	/**
+	 * An error from outside the component, such as a server response ("this
+	 * number is already registered"). While set, `valid` is `false` and the input
+	 * is `aria-invalid`, whatever `validateOn` says; `validationError` keeps the
+	 * phone number's own code. The component sets it back to `null` on the user's
+	 * next edit and on `api.reset()`, so bind it.
+	 * @default null
+	 */
+	customError?: string | null;
 	/** You can turn on and off certain features by this object */
 	options?: TelInputOptions;
 	/** Binding to the underlying `<input>` element */
@@ -186,7 +264,8 @@ export interface Props extends HTMLInputAttributes {
 	 */
 	onCountryChange?: (newCountry: CountryCode | null) => void;
 	/**
-	 * Callback fired when validity changes.
+	 * Callback fired when the reported `(valid, error)` pair changes, and on every
+	 * `api.checkValidity()` and `api.reset()`. Timing follows `validateOn`.
 	 * @param newValidity The new validity state.
 	 * @param error The validation error type.
 	 */

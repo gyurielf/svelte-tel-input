@@ -34,7 +34,7 @@ Triggers validation immediately and returns the result with a granular error.
 | Valid number | `{ valid: true, error: null }` | `{ valid: true, error: null }` |
 | Invalid number | `{ valid: false, error: '...' }` | `{ valid: false, error: '...' }` |
 
-Also updates the `valid` and `validationError` bindings and fires `onValidityChange`.
+Also updates the `valid` and `validationError` bindings and fires `onValidityChange` (even when the result didn't change), whatever `validateOn` is. It's the "submit" step of [validation timing](/reference/options/#validation-modes): it marks the field touched and submitted. In `'eager'`, `'blur'` and `'submit'` modes, `REQUIRED` first appears here; after it, `REQUIRED` may also appear on blur, and `'submit'` shows new errors on blur.
 
 ```svelte
 <button onclick={() => {
@@ -45,6 +45,23 @@ Also updates the `valid` and `validationError` bindings and fires `onValidityCha
 }}>
   Submit
 </button>
+```
+
+The browser's `invalid` event on the input (a native form submit, `form.checkValidity()`, `form.reportValidity()`) runs `checkValidity()` too.
+
+## `getValidity()`
+
+```typescript
+getValidity(): TelInputValidity // { valid: boolean; error: ValidationError }
+```
+
+Returns the **live** result without showing it: no binding changes, no `onValidityChange`, and the field is not marked touched. It includes `REQUIRED` for an empty required field (which `detailedValue` can't, since it is `null` when empty) and counts `customError` as invalid.
+
+Use it in a submit handler or to feed a form library while `validateOn` delays what the user sees. For a reactive value (e.g. a disabled button), bind [`validity`](/reference/props/#validity) instead:
+
+```svelte
+<TelInput bind:validity />
+<button disabled={!validity?.valid}>Save</button>
 ```
 
 ## `reset()`
@@ -58,8 +75,10 @@ Resets the component to its empty state:
 - `value` → `''`
 - `country` → `defaultCountry` (or `null` if not set)
 - `detailedValue` → `null`
-- `valid` → `true` (or `false` if `required`)
-- `validationError` → `null` (or `'REQUIRED'` if `required`)
+- `valid` → `true`, `validationError` → `null` (even if `required`)
+- `customError` → `null`
+
+The field is untouched and not submitted again, so no error shows until the next blur or check. With `validateOn: 'always'` or `'input'`, `valid` is `false` and `validationError` is `'REQUIRED'` if `required`.
 
 Pass `{ country: true }` to force `country` to `null`, ignoring `defaultCountry`:
 

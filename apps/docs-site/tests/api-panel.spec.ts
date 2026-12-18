@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { switchTab } from './helpers';
+import { setValidateOn, switchTab } from './helpers';
 
 const BIND_VALUE = '+12014560001';
 
@@ -35,6 +35,8 @@ test.describe('API & Binding playground', () => {
 	});
 
 	test('bind:value invalid - marks input as invalid', async ({ page }) => {
+		// Live validation; with the default 'eager' an untouched field shows no error.
+		await setValidateOn(page, 'always', 'API');
 		await page.getByTestId('bind-set-invalid-btn').click();
 		await expect(page.getByTestId('valid-display')).toHaveText('false');
 	});
@@ -106,6 +108,7 @@ test.describe('API & Binding playground', () => {
 	// ── valid display reflects state ───────────────────────────────────────────
 
 	test('valid-display reflects validity lifecycle', async ({ page }) => {
+		await setValidateOn(page, 'always', 'API');
 		await expect(page.getByTestId('valid-display')).toHaveText('true');
 
 		await page.getByTestId('bind-set-invalid-btn').click();

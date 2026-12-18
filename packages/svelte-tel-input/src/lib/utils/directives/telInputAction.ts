@@ -89,7 +89,7 @@ const getDeletionDirection = (inputType?: string): 'forward' | 'backward' | null
  * length and extension handling. Autofill is assumed to arrive as
  * `insertReplacementText`; what each browser emits is unverified.
  */
-const BULK_SOURCES: Record<string, RejectDetail['source']> = {
+const BULK_SOURCES: Record<string, NonNullable<PreParsed['source']>> = {
 	insertFromPaste: 'paste',
 	insertFromDrop: 'drop',
 	insertReplacementText: 'autofill'
@@ -247,7 +247,11 @@ const onInput = (event: InputEvent, params: TelInputActionParams, node: HTMLInpu
 
 	// Notify parent component, passing the already-computed parse so the
 	// component can reuse it instead of re-parsing the same input.
-	params.handler(formattedInput, { detail: details, countryIso2: params.country ?? null });
+	params.handler(formattedInput, {
+		detail: details,
+		countryIso2: params.country ?? null,
+		source: bulkSource
+	});
 
 	// Clear state
 	inputState = null;

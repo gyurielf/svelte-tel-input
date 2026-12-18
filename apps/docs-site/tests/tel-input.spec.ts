@@ -295,8 +295,11 @@ test.describe('TelInput (demo)', () => {
 		await expect(input).toHaveValue('+1 215 456 7890');
 	});
 
-	test('country change shows invalid styling when required is set', async ({ page }) => {
+	test('validateOn=always: country change shows invalid styling when required is set', async ({
+		page
+	}) => {
 		await openOptionsPanel(page);
+		await page.locator('select[id^="validateOn-"]').selectOption('always');
 
 		const input = page.getByTestId('tel-input');
 		await clearTelInput(input);
@@ -327,6 +330,34 @@ test.describe('TelInput (demo)', () => {
 			.locator('xpath=ancestor::div[contains(@class,"rounded-lg")]')
 			.first();
 		await expect(wrapper).toHaveClass(/ring-pink-500/);
+	});
+
+	test('eager (default): a country change that empties a required field shows no error before submit', async ({
+		page
+	}) => {
+		await openOptionsPanel(page);
+		const requiredCheckbox = page.locator('input[id^="required-"]');
+		if (!(await requiredCheckbox.isChecked())) {
+			await toggleRequiredCheckbox(page);
+			await expect(requiredCheckbox).toBeChecked();
+		}
+
+		const input = page.getByTestId('tel-input');
+		await clearTelInput(input);
+		await input.pressSequentially('+1215', { delay: 30 });
+		await input.press('Tab');
+		const countryButton = page.locator('#states-button');
+		const wrapper = countryButton
+			.locator('xpath=ancestor::div[contains(@class,"rounded-lg")]')
+			.first();
+		// The unfinished number is flagged on blur...
+		await expect(wrapper).toHaveClass(/ring-pink-500/);
+
+		// ...and a country change that empties the field drops the error.
+		await countryButton.click();
+		await page.locator('#dropdown-countries button[value="HU"]').click();
+		await expect(input).toHaveValue('');
+		await expect(wrapper).not.toHaveClass(/ring-pink-500/);
 	});
 });
 
@@ -361,7 +392,7 @@ test.describe('Validation behavior', () => {
 		await expect(wrapper).not.toHaveClass(/ring-pink-500/);
 	});
 
-	test('empty input is invalid when required is on', async ({ page }) => {
+	test('validateOn=always: empty input is invalid when required is on', async ({ page }) => {
 		const input = page.getByTestId('tel-input');
 		const countryButton = page.locator('#states-button');
 		const wrapper = countryButton
@@ -370,6 +401,7 @@ test.describe('Validation behavior', () => {
 
 		// Ensure required is ON
 		await openOptionsPanel(page);
+		await page.locator('select[id^="validateOn-"]').selectOption('always');
 		const requiredCheckbox = page.locator('input[id^="required-"]');
 		if (!(await requiredCheckbox.isChecked())) {
 			await toggleRequiredCheckbox(page);

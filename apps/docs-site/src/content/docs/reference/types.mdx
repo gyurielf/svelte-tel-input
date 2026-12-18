@@ -146,13 +146,39 @@ Configuration object for the `options` prop:
 interface TelInputOptions {
   autoPlaceholder?: boolean;       // default: true
   spaces?: boolean;                // default: true
-  validateOn?: 'input' | 'blur' | 'always';  // default: 'always'
+  validateOn?: 'eager' | 'blur' | 'submit' | 'always' | 'input' | ValidationTiming;  // default: 'eager'
+  nativeValidation?: boolean | ((error: Exclude<ValidationError, null>) => string); // default: false
   allowedCountries?: CountryCode[];
   lockCountry?: boolean;           // default: false
 }
 ```
 
 See [Options](/reference/options/) for details and examples.
+
+## `ValidationTiming`
+
+Custom timing for `validateOn`:
+
+```typescript
+interface ValidationTiming {
+  raise: 'input' | 'blur' | 'submit'; // earliest event that may show a new error
+  clear: 'input' | 'blur';            // when a shown error may clear or change
+  unfixableOnInput?: boolean;         // show errors more typing can't fix while typing
+}
+```
+
+See [Validation modes](/reference/options/#validation-modes).
+
+## `TelInputValidity`
+
+The live result, as the [`validity`](/reference/props/#validity) prop and `api.getValidity()` give it:
+
+```typescript
+interface TelInputValidity {
+  valid: boolean;          // false while invalid, empty and required, or customError is set
+  error: ValidationError;  // the number's own error code (including REQUIRED), or null
+}
+```
 
 ## `Props`
 
@@ -165,6 +191,8 @@ interface Props extends HTMLInputAttributes {
   defaultCountry?: CountryCode | null;
   valid?: boolean;
   validationError?: ValidationError;
+  validity?: TelInputValidity;  // read-only: the live result
+  customError?: string | null;
   detailedValue?: Readonly<Partial<DetailedValue> | null>;
   options?: TelInputOptions;
   el?: HTMLInputElement | undefined;

@@ -7,6 +7,7 @@
 		CountryCode,
 		DetailedValue,
 		TelInputOptions,
+		TelInputValidity,
 		ValidationError
 	} from 'svelte-tel-input/types';
 
@@ -75,13 +76,15 @@
 	let country = $state<CountryCode | null>(null);
 	let valid = $state(true);
 	let validationError = $state<ValidationError>(null);
+	// The live result: gate submission on it. `valid` / `validationError` are what the field shows.
+	let validity = $state<TelInputValidity | undefined>(undefined);
 	let detailedValue = $state<DetailedValue | null>(null);
 	const options: TelInputOptions = $state({
 		autoPlaceholder: true,
 		allowedCountries: undefined,
 		lockCountry: false,
 		spaces: true,
-		validateOn: 'input'
+		validateOn: 'eager'
 	});
 	let required = $state(false);
 	let defaultCountry = $state<CountryCode | null>(null);
@@ -110,7 +113,7 @@
 			options.autoPlaceholder ? '1' : '0',
 			options.lockCountry ? '1' : '0',
 			options.spaces ? '1' : '0',
-			options.validateOn ?? 'always',
+			options.validateOn ?? 'eager',
 			required ? '1' : '0',
 			defaultCountry ?? '',
 			(options.allowedCountries ?? []).join(','),
@@ -248,7 +251,7 @@
 	}
 
 	function handleUsageSubmit() {
-		if (!valid) return;
+		if (!validity?.valid) return;
 
 		clearUsageSuccess();
 		usageSuccessMessage = `Saved: ${value}`;
@@ -408,16 +411,23 @@
 										<select
 											id="validateOn-0"
 											class="rounded-[0.35rem] border border-[var(--sl-color-hairline)] bg-[var(--sl-color-bg-nav)] px-2 py-[0.2rem] text-[0.78rem] text-[var(--sl-color-text)]"
-											value={options.validateOn ?? 'always'}
+											value={options.validateOn ?? 'eager'}
 											onchange={(event) => {
 												options.validateOn = (
 													event.currentTarget as HTMLSelectElement
-												).value as 'input' | 'blur' | 'always';
+												).value as
+													| 'input'
+													| 'blur'
+													| 'always'
+													| 'eager'
+													| 'submit';
 											}}
 										>
+											<option value="eager">eager</option>
+											<option value="blur">blur</option>
+											<option value="submit">submit</option>
 											<option value="always">always</option>
 											<option value="input">input</option>
-											<option value="blur">blur</option>
 										</select>
 									</label>
 									<label
@@ -579,6 +589,7 @@
 														bind:value
 														bind:selectedCountry={country}
 														bind:valid
+														bind:validity
 														bind:detailedValue
 														bind:validationError
 														{defaultCountry}
@@ -613,7 +624,7 @@
 												<button
 													data-testid="usage-submit-btn"
 													class="mt-1 inline-flex items-center justify-center rounded-[0.8rem] bg-[#111827] px-4 py-3 text-sm font-semibold text-white transition-opacity duration-150 enabled:cursor-pointer enabled:hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-[#f8fafc] dark:text-[#111827]"
-													disabled={!valid}
+													disabled={!validity?.valid}
 													onclick={handleUsageSubmit}
 												>
 													Continue
