@@ -10,18 +10,21 @@ concurrency:
     group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+    contents: read # to fetch code (actions/checkout)
+
 jobs:
     unit-test:
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
-            - uses: actions/checkout@v4
-            - uses: pnpm/action-setup@v4
-            - uses: actions/setup-node@v4
+            - uses: actions/checkout@v7
+            - uses: pnpm/action-setup@v6
+            - uses: actions/setup-node@v7
               with:
                   node-version: 26.15.1
                   cache: pnpm
-            - run: pnpm install --no-frozen-lockfile
+            - run: pnpm install --frozen-lockfile
             - run: pnpm test
     e2e-lib:
         # Library harness (packages/svelte-tel-input/src/routes/harness). Runs here, not
@@ -29,20 +32,33 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 15
         steps:
-            - uses: actions/checkout@v4
-            - uses: pnpm/action-setup@v4
-            - uses: actions/setup-node@v4
+            - uses: actions/checkout@v7
+            - uses: pnpm/action-setup@v6
+            - uses: actions/setup-node@v7
               with:
                   node-version: 26.15.1
                   cache: pnpm
-            - run: pnpm install --no-frozen-lockfile
+            - run: pnpm install --frozen-lockfile
+            - name: Get Playwright version
+              id: pw
+              run: echo "version=$(pnpm --filter svelte-tel-input exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+            - name: Cache Playwright browsers
+              id: pw-cache
+              uses: actions/cache@v6
+              with:
+                  path: ~/.cache/ms-playwright
+                  key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
             - name: Install Playwright browsers
+              if: steps.pw-cache.outputs.cache-hit != 'true'
               run: pnpm --filter svelte-tel-input exec playwright install --with-deps chromium
+            - name: Install Playwright system deps
+              if: steps.pw-cache.outputs.cache-hit == 'true'
+              run: pnpm --filter svelte-tel-input exec playwright install-deps chromium
             - name: Run library e2e tests
               run: pnpm --filter svelte-tel-input test:e2e
             - name: Upload Playwright report
               if: always()
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@v7
               with:
                   name: playwright-report-lib
                   path: packages/svelte-tel-input/playwright-report/
