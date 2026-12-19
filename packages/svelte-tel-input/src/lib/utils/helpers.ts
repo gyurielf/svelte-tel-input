@@ -120,7 +120,7 @@ const formatNanp = (e164ish: string): string => {
 
 const stripSpecialChars = (s: string): string =>
 	s
-		.replace(/[()-]/g, ' ')
+		.replace(/[().\-/]/g, ' ')
 		.replace(/\s{2,}/g, ' ')
 		.trim();
 
