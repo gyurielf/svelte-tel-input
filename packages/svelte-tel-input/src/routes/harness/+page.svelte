@@ -5,12 +5,16 @@
 	import { TelInput } from '#lib/index.js';
 
 	type HarnessEvent = {
-		name: 'value' | 'country' | 'validity' | 'error' | 'load' | 'reject';
+		name: 'value' | 'country' | 'validity' | 'error' | 'load' | 'reject' | 'submit';
 		args: unknown[];
 	};
 	type Instance = Record<string, unknown>;
 	type TelInputRef = {
-		api: { reset: (o?: { country?: boolean }) => void; checkValidity: () => unknown };
+		api: {
+			reset: (o?: { country?: boolean }) => void;
+			checkValidity: () => unknown;
+			getValidity: () => unknown;
+		};
 	};
 
 	// TelInput's own fallbacks for its bindable props. A bound key that is absent from
@@ -23,7 +27,9 @@
 		country: null,
 		valid: true,
 		validationError: null,
-		detailedValue: null
+		detailedValue: null,
+		// No fallback in TelInput (read-only live result): `undefined` binds fine.
+		validity: undefined
 	};
 	const BOUND = Object.keys(BOUND_FALLBACKS);
 
@@ -31,6 +37,8 @@
 	const initialProps: Instance = JSON.parse(params.get('props') ?? '{}');
 	const count = Number(params.get('count') ?? 1);
 	const undef = (params.get('undef') ?? '').split(',').filter(Boolean);
+	// `form=1`: wrap each instance in a native <form> (submit is recorded, never sent).
+	const inForm = params.get('form') === '1';
 
 	const instances: Instance[] = $state(
 		Array.from({ length: count }, () => {
@@ -70,28 +78,48 @@
 			country: inst.country,
 			valid: inst.valid,
 			validationError: inst.validationError,
-			detailedValue: inst.detailedValue
+			detailedValue: inst.detailedValue,
+			validity: inst.validity
 		});
 </script>
 
+{#snippet field(inst: Instance, i: number)}
+	<TelInput
+		{...restOf(inst)}
+		data-testid={`tel-input-${i}`}
+		bind:value={inst.value as string}
+		bind:country={inst.country as never}
+		bind:valid={inst.valid as boolean}
+		bind:validationError={inst.validationError as never}
+		bind:detailedValue={inst.detailedValue as never}
+		bind:validity={inst.validity as never}
+		bind:this={refs[i]}
+		onValueChange={(...args) => record(i, 'value', args)}
+		onCountryChange={(...args) => record(i, 'country', args)}
+		onValidityChange={(...args) => record(i, 'validity', args)}
+		onError={(...args) => record(i, 'error', args)}
+		onReject={(...args) => record(i, 'reject', args)}
+		onLoad={() => record(i, 'load', [])}
+	/>
+{/snippet}
+
 {#each instances as inst, i (i)}
 	<section>
-		<TelInput
-			{...restOf(inst)}
-			data-testid={`tel-input-${i}`}
-			bind:value={inst.value as string}
-			bind:country={inst.country as never}
-			bind:valid={inst.valid as boolean}
-			bind:validationError={inst.validationError as never}
-			bind:detailedValue={inst.detailedValue as never}
-			bind:this={refs[i]}
-			onValueChange={(...args) => record(i, 'value', args)}
-			onCountryChange={(...args) => record(i, 'country', args)}
-			onValidityChange={(...args) => record(i, 'validity', args)}
-			onError={(...args) => record(i, 'error', args)}
-			onReject={(...args) => record(i, 'reject', args)}
-			onLoad={() => record(i, 'load', [])}
-		/>
+		{#if inForm}
+			<form
+				data-testid={`form-${i}`}
+				onsubmit={(e) => {
+					e.preventDefault();
+					record(i, 'submit', []);
+				}}
+			>
+				{@render field(inst, i)}
+				<button type="submit" data-testid={`submit-${i}`}>submit</button>
+				<button type="reset" data-testid={`form-reset-${i}`}>form reset</button>
+			</form>
+		{:else}
+			{@render field(inst, i)}
+		{/if}
 		<pre data-testid={`state-${i}`}>{stateOf(inst)}</pre>
 		<pre data-testid={`events-${i}`}>{JSON.stringify(events[i])}</pre>
 		<textarea data-testid={`patch-${i}`} aria-label={`patch ${i}`} bind:value={patches[i]}
@@ -118,5 +146,12 @@
 			clear events
 		</button>
 		<pre data-testid={`check-result-${i}`}>{JSON.stringify(checkResults[i])}</pre>
+		<button
+			type="button"
+			data-testid={`get-validity-${i}`}
+			onclick={() => (checkResults[i] = refs[i]?.api.getValidity() ?? null)}
+		>
+			get validity
+		</button>
 	</section>
 {/each}

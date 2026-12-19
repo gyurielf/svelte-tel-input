@@ -18,6 +18,7 @@
 		CountryCode,
 		TelInputOptions,
 		Country,
+		TelInputValidity,
 		ValidationError
 	} from 'svelte-tel-input/types';
 	import 'svelte-tel-input/styles/flags.css';
@@ -34,6 +35,8 @@
 		searchPlaceholder?: string | null;
 		selectedCountry: CountryCode | null;
 		valid: boolean;
+		/** The live result (read-only): gate submission on this, not on `valid`. */
+		validity?: TelInputValidity;
 		validationError?: ValidationError;
 		options: TelInputOptions;
 		onCountryChange?: (country: CountryCode | null) => void;
@@ -61,6 +64,7 @@
 		searchPlaceholder = 'Search',
 		selectedCountry = $bindable(),
 		valid = $bindable(),
+		validity = $bindable(),
 		validationError = $bindable<ValidationError>(null),
 		options,
 		onCountryChange,
@@ -330,6 +334,7 @@
 		bind:detailedValue
 		bind:value
 		bind:valid
+		bind:validity
 		bind:validationError
 		{options}
 		{required}

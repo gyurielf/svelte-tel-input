@@ -14,17 +14,22 @@ Give it a `name` and its E.164 `value` is submitted like any other field.
 ```svelte
 <script lang="ts">
   import { TelInput } from 'svelte-tel-input';
-  import type { CountryCode } from 'svelte-tel-input/types';
+  import type { CountryCode, TelInputValidity } from 'svelte-tel-input/types';
 
   let country: CountryCode | null = $state('US');
   let value = $state('');
-  let valid = $state(false);
+  let validity: TelInputValidity | undefined = $state();
 </script>
 
 <form method="POST">
-  <TelInput name="phone" bind:country bind:value bind:valid required />
-  <button type="submit" disabled={!valid}>Save</button>
+  <TelInput name="phone" bind:country bind:value bind:validity required />
+  <button type="submit" disabled={!validity?.valid}>Save</button>
 </form>
+```
+
+Gate the submit on `validity` (the live result), not on `valid`: `valid` is what
+the field shows, and by default (`validateOn: 'eager'`) a half-typed number isn't
+shown as an error until the user leaves the field.
 ```
 
 If you drive display and storage separately (for example, showing the national
@@ -32,9 +37,82 @@ format while submitting E.164), keep the visible input unnamed and mirror the
 value into a hidden input:
 
 ```svelte
-<TelInput bind:country bind:value bind:valid initialFormat="national" />
+<TelInput bind:country bind:value bind:validity initialFormat="national" />
 <input type="hidden" name="phone" {value} />
 ```
+
+## Showing errors
+
+The component gives you the base and leaves the words to you:
+
+| You get | Use it for |
+|---|---|
+| `validationError` (bindable) and `aria-invalid` | what to **show** now, timed by [`validateOn`](/reference/options/#validation-modes) |
+| `validity` (bindable, read-only), `api.getValidity()` | the **live** result, to gate submission or feed a form library |
+| `api.checkValidity()`, native submit | the "submit" step: shows every error, including `REQUIRED` |
+| `customError` (bindable) | errors from your server |
+| `nativeValidation` | browser-blocked submit, `:user-invalid` styling |
+
+The message text, its language and how it is announced (inline text, an error summary, a live region) are yours.
+
+```svelte
+<script lang="ts">
+  import { TelInput } from 'svelte-tel-input';
+  import type { ValidationError } from 'svelte-tel-input/types';
+
+  let telInput: TelInput;
+  let value = $state('');
+  let validationError: ValidationError = $state(null);
+  let customError: string | null = $state(null);
+
+  const messages: Record<Exclude<ValidationError, null>, string> = {
+    REQUIRED: 'Enter a phone number',
+    TOO_SHORT: 'The number is too short',
+    TOO_LONG: 'The number is too long',
+    COUNTRY_NOT_ALLOWED: 'We can only accept numbers from these countries',
+    NOT_A_NUMBER: 'Enter a phone number, like 201 555 0123',
+    INVALID_COUNTRY: 'Check the country code',
+    INVALID_LENGTH: 'Check the number',
+    INVALID: 'Check the number'
+  };
+  const message = $derived(customError ?? (validationError && messages[validationError]));
+</script>
+
+<form
+  method="POST"
+  onsubmit={(e) => {
+    if (!telInput.api.checkValidity().valid) e.preventDefault();
+  }}
+>
+  <label for="phone">Phone</label>
+  <TelInput
+    bind:this={telInput}
+    id="phone"
+    name="phone"
+    required
+    bind:value
+    bind:validationError
+    bind:customError
+    aria-describedby={message ? 'phone-error' : undefined}
+  />
+  {#if message}<p id="phone-error">{message}</p>{/if}
+  <button type="submit">Save</button>
+</form>
+```
+
+### Hints before errors
+
+With `'eager'`, `'blur'` or `'submit'`, the live result can already be invalid while nothing is shown. That gap is a natural place for a soft, non-error hint:
+
+```svelte
+{#if !validationError && detailedValue?.validationError === 'TOO_SHORT'}
+  <p class="hint">Keep typing…</p>
+{/if}
+```
+
+### Native submit without JavaScript handlers
+
+Set `options={{ nativeValidation: true }}` and the browser blocks the submit while the number is invalid, focuses the field and shows the error (see [Native validation](/reference/options/#native-validation)). A `<button type="reset">` resets the field.
 
 ## Tell the user when a keystroke is refused
 

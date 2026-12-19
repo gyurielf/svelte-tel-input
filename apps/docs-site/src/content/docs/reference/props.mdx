@@ -11,8 +11,10 @@ All props are passed directly to the `<TelInput>` component. Props marked **bind
 |------|------|---------|----------|-------------|
 | `value` | `string` | `''` | Yes | E.164 formatted phone number (e.g. `+36301234567`). Source of truth for storage. |
 | `country` | `CountryCode \| null` | `null` | Yes | ISO 3166 Alpha-2 country code (e.g. `'HU'`, `'US'`). Auto-detected from `value` when not set. |
-| `valid` | `boolean` | `true` | Yes | Whether the current input is a valid phone number. |
-| `validationError` | `ValidationError` | `null` | Yes | Granular reason when `valid` is `false`. See [ValidationError](/reference/types/#validationerror). |
+| `valid` | `boolean` | `true` | Yes | What the field **shows**: `false` while an error is shown (timed by [`validateOn`](/reference/options/#validation-modes)) or `customError` is set. Drives `aria-invalid`. |
+| `validationError` | `ValidationError` | `null` | Yes | The error the field shows, or `null`. See [ValidationError](/reference/types/#validationerror). |
+| `validity` | `TelInputValidity` | — | Read-only | The **live** result `{ valid, error }`, whatever `validateOn` says. Use it to enable a submit button. See [validity](#validity). |
+| `customError` | `string \| null` | `null` | Yes | An error from outside the component (e.g. a server response). While set, `valid` is `false` and the input is `aria-invalid`. Cleared on the user's next edit and on `api.reset()`. See [customError](#customerror). |
 | `detailedValue` | `DetailedValue \| null` | `null` | Yes | Full parsed result with multiple formats. See [DetailedValue](/reference/types/#detailedvalue). |
 | `el` | `HTMLInputElement` | — | Yes | Reference to the underlying `<input>` element. |
 | `defaultCountry` | `CountryCode \| null` | `null` | No | Country to restore when `api.reset()` is called. If not set, reset clears country to `null`. |
@@ -64,13 +66,30 @@ Accepts any ISO 3166 Alpha-2 country code. Auto-detection behavior:
 
 ### `valid`
 
-Behavior depends on `validateOn` and `required`:
+What the field shows. It follows the table below, but **when** it changes depends on `validateOn` (see [Validation modes](/reference/options/#validation-modes)): with the default `'eager'`, a partial number stays `true` until the user blurs the field, and an empty required field stays `true` until the first submit. With `'always'` it follows the table on every keystroke. Don't gate a submit on `valid`; use [`validity`](#validity).
 
 | Input state | `required` not set | `required` set |
 |---|---|---|
 | Empty | `true` | `false` |
 | Partial / invalid | `false` | `false` |
 | Valid number | `true` | `true` |
+
+### `validity`
+
+The live result, updated on every change whatever `validateOn` says: `{ valid: boolean; error: ValidationError }`. It includes `REQUIRED` for an empty required field (which `detailedValue` can't, since it is `null` when empty), and `valid` is `false` while `customError` is set. The component writes it; bind it to read it. It is the reactive twin of [`api.getValidity()`](/reference/api/#getvalidity).
+
+```svelte
+<script lang="ts">
+  import type { TelInputValidity } from 'svelte-tel-input/types';
+  let value = $state('');
+  let validity: TelInputValidity | undefined = $state();
+</script>
+
+<TelInput bind:value bind:validity required />
+<button type="submit" disabled={!validity?.valid}>Save</button>
+```
+
+`valid` and `validationError` are what the user sees, `validity` is the truth: the same split as `errors` and `isValid` in form libraries.
 
 ### `validationError`
 
@@ -87,6 +106,29 @@ When `valid` is `false`, this tells you _why_:
 | `'COUNTRY_NOT_ALLOWED'` | Country not in `allowedCountries` |
 | `'INVALID'` | Fallback |
 | `null` | No error (valid) |
+
+### `customError`
+
+For errors the component can't know about, such as "this number is already registered" from your server:
+
+```svelte
+<script lang="ts">
+  let customError: string | null = $state(null);
+
+  async function save() {
+    const res = await fetch('/api/phone', { method: 'POST', body: value });
+    if (res.status === 409) customError = 'This number is already registered';
+  }
+</script>
+
+<TelInput bind:value bind:customError aria-describedby="phone-error" />
+{#if customError}<p id="phone-error">{customError}</p>{/if}
+```
+
+- Shown immediately, whatever `validateOn` says: `valid` becomes `false`, `aria-invalid` is set and `onValidityChange(false, validationError)` fires.
+- `validationError` keeps the phone number's own code (often `null`), so you can tell the two apart.
+- The user's next edit and `api.reset()` set it back to `null`. Bind it (`bind:customError`); an unbound value is restored by the parent's next render.
+- With `nativeValidation`, it is also the browser's validation message.
 
 ### `defaultCountry`
 
@@ -169,4 +211,6 @@ The placeholder is only shown when the input is empty **and** `autoPlaceholder` 
 
 ### Accessibility
 
-`aria-invalid` is automatically set to `"true"` when `valid` is `false`. You can override it explicitly if needed. All `aria-*` attributes pass through to the input element.
+`aria-invalid` is automatically set to `"true"` when `valid` is `false` (following `validateOn`). You can override it explicitly if needed. All `aria-*` attributes pass through to the input element.
+
+The component gives you the base: `aria-invalid`, the `validationError` code and the timing. The **message** and how it is **announced** are yours, because they depend on your language, design and form layout. A common pattern is a message element linked with `aria-describedby` (or `aria-errormessage`), rendered only while `validationError` or `customError` is set. See [Forms](/guides/forms/#showing-errors).

@@ -5,9 +5,16 @@
 	import { parsePhoneInput, toNationalFormat } from '#lib/utils/helpers.js';
 	import { telInputAction } from '#lib/utils/directives/telInputAction.js';
 	import { getCountryByIso2, guessCountryByPartialNumber } from '#lib/utils/countryHelpers.js';
+	import {
+		isFixableByTyping,
+		nextShownError,
+		resolveValidationPolicy,
+		type ValidationEvent
+	} from '#lib/utils/validationPolicy.js';
 	import type {
 		CountryCode,
 		TelInputOptions,
+		TelInputValidity,
 		Props,
 		ValidationError,
 		PreParsed
@@ -16,7 +23,7 @@
 	const defaultOptions = {
 		autoPlaceholder: true,
 		spaces: true,
-		validateOn: 'always'
+		validateOn: 'eager'
 	} satisfies TelInputOptions;
 
 	let {
@@ -43,6 +50,8 @@
 		detailedValue = $bindable(null),
 		valid = $bindable(true),
 		validationError = $bindable<Readonly<ValidationError>>(null),
+		customError = $bindable<string | null>(null),
+		validity = $bindable(),
 		options = defaultOptions,
 		el = $bindable(undefined),
 		validateProps = false,
@@ -97,6 +106,22 @@
 				(typeof options !== 'object' || options === null || Array.isArray(options))
 			)
 				badProp('options', 'TelInputOptions object', options);
+			const validateOn = options?.validateOn;
+			if (
+				validateOn !== undefined &&
+				!['always', 'input', 'blur', 'eager', 'submit'].includes(validateOn as string) &&
+				!(
+					typeof validateOn === 'object' &&
+					validateOn !== null &&
+					['input', 'blur', 'submit'].includes(validateOn.raise) &&
+					['input', 'blur'].includes(validateOn.clear)
+				)
+			)
+				badProp(
+					'options.validateOn',
+					"'eager' | 'blur' | 'submit' | 'always' | 'input' | { raise, clear }",
+					validateOn
+				);
 		});
 
 	// Fix: initialize to null so server and client start with an identical render.
@@ -187,17 +212,40 @@
 	// `initialFormat='national'` and is cleared the first time the user types.
 	let _showNationalFormat = untrack(() => initialFormat === 'national');
 
+	// True after the first blur or `checkValidity()`, false again after `reset()`.
+	// Programmatic changes never touch. Read by the validation policy.
+	let _touched = false;
+	// True after the first `checkValidity()` (or native submit), false again after `reset()`.
+	let _submitted = false;
+
+	// Last (valid, error) reported to onValidityChange; null = report the next one
+	// whatever it is (nothing reported yet, or after reset / checkValidity).
+	let _lastReportedValidity: { valid: boolean; error: ValidationError } | null = null;
+
+	// The component's own reference to its <input>. `el` mirrors it for the parent,
+	// but an unbound `el` is reset to the parent's value whenever the parent
+	// re-passes its props, so internal code must not read `el`.
+	let inputNode = $state<HTMLInputElement | undefined>(undefined);
+	$effect(() => {
+		el = inputNode;
+	});
+
 	// Merge options into default opts, to be able to set just one config option.
 	const combinedOptions = $derived({
 		...defaultOptions,
 		...options
 	});
 
+	const validationPolicy = $derived(resolveValidationPolicy(combinedOptions.validateOn));
+
 	const handleInputAction = (value: string, preParsed?: PreParsed) => {
 		if (disabled || readonly) return;
+		// An external error is about the old value: the user's edit dismisses it.
+		if (customError) customError = null;
 		// First user keystroke exits the "initial national format" display mode.
 		_showNationalFormat = false;
-		handleParsePhoneNumber(value, country, combinedOptions.validateOn !== 'blur', preParsed);
+		// A paste, drop or autofill is a finished entry, judged like a blur.
+		handleParsePhoneNumber(value, country, preParsed?.source ? 'commit' : 'input', preParsed);
 	};
 
 	const getValidationError = (
@@ -230,30 +278,112 @@
 		isEmpty: boolean,
 		parseValid: boolean,
 		resolvedCountry?: CountryCode | null,
-		currentCountry: CountryCode | null | undefined = country
+		currentCountry: CountryCode | null | undefined = country,
+		event: ValidationEvent = 'check'
 	) => {
 		const error = getValidationError(isEmpty, parseValid, resolvedCountry, currentCountry);
-		valid = error === null;
-		validationError = error;
-		onValidityChange?.(valid, error);
+		const typing = event === 'input';
+		const shown = nextShownError(validationPolicy, {
+			event,
+			touched: _touched,
+			submitted: _submitted,
+			shown: validationError,
+			next: error,
+			fixable: !typing || isFixableByTyping(error, inputValue, currentCountry)
+		});
+		if (shown !== undefined) commitValidity(shown);
 	};
+
+	// Write the shown state and report it when the (valid, error) pair changed.
+	const commitValidity = (error: ValidationError) => {
+		validationError = error;
+		valid = error === null && !customError;
+		const last = _lastReportedValidity;
+		if (!last || last.valid !== valid || last.error !== error) {
+			_lastReportedValidity = { valid, error };
+			onValidityChange?.(valid, error);
+		}
+	};
+
+	// The live result, whatever `validateOn` says (the "truth" layer).
+	const liveError = $derived.by((): ValidationError => {
+		if (!/[0-9+]/.test(inputValue)) return getValidationError(true, false, country);
+		return getValidationError(
+			false,
+			detailedValue?.isPhoneValid ?? false,
+			detailedValue?.countryCode ?? country,
+			country
+		);
+	});
+
+	// The live result for the parent (`bind:validity`), written only when it changes.
+	$effect(() => {
+		const next: TelInputValidity = {
+			valid: liveError === null && !customError,
+			error: liveError
+		};
+		untrack(() => {
+			if (validity?.valid !== next.valid || validity?.error !== next.error) validity = next;
+		});
+	});
+
+	// `customError` changes from outside (or is cleared by an edit): update `valid`.
+	let _prevCustomError: string | null | undefined = undefined;
+	$effect(() => {
+		const current = customError ?? null;
+		untrack(() => {
+			if (current === _prevCustomError) return;
+			const first = _prevCustomError === undefined;
+			_prevCustomError = current;
+			if (first && current === null) return;
+			commitValidity(validationError);
+		});
+	});
+
+	// Native constraint validation (opt-in): mirror the live result into the input's
+	// custom validity. REQUIRED is left to the native `required` attribute.
+	let _nativeApplied = false;
+	$effect(() => {
+		const node = inputNode;
+		const native = combinedOptions.nativeValidation;
+		const error = liveError;
+		const custom = customError;
+		if (!node) return;
+		if (!native) {
+			if (_nativeApplied) node.setCustomValidity('');
+			_nativeApplied = false;
+			return;
+		}
+		_nativeApplied = true;
+		node.setCustomValidity(
+			custom
+				? custom
+				: error && error !== 'REQUIRED'
+					? typeof native === 'function'
+						? native(error)
+						: 'Invalid phone number'
+					: ''
+		);
+	});
 
 	const handleBlur = (
 		e: FocusEvent & {
 			currentTarget: EventTarget & HTMLInputElement;
 		}
 	) => {
-		if (!disabled && !readonly && combinedOptions.validateOn !== 'input') {
+		if (!disabled && !readonly && validationPolicy.blurValidates) {
 			if (inputValue === '') {
-				applyValidity(true, false, country);
+				applyValidity(true, false, country, country, 'blur');
 			} else {
 				applyValidity(
 					false,
 					detailedValue?.isPhoneValid ?? false,
 					detailedValue?.countryCode ?? country,
-					country
+					country,
+					'blur'
 				);
 			}
+			_touched = true;
 		}
 		const { onblur } = rest;
 		onblur?.(e);
@@ -276,14 +406,14 @@
 	const handleParsePhoneNumber = (
 		rawInput: string | null,
 		currCountry: CountryCode | null = null,
-		shouldValidate = true,
+		event: ValidationEvent = 'check',
 		preParsed?: PreParsed
 	) => {
 		// Country-only change: reset state unless option says to keep valid.
 		if (rawInput === null && currCountry !== null) {
 			if (currCountry !== prevCountry) {
 				prevCountry = currCountry;
-				applyValidity(true, false, currCountry);
+				applyValidity(true, false, currCountry, country, event);
 				value = '';
 				_lastWrittenValue = ''; // stamp
 				inputValue = '';
@@ -295,9 +425,7 @@
 
 		// Full reset.
 		if (rawInput === null) {
-			if (shouldValidate) {
-				applyValidity(true, false, null);
-			}
+			applyValidity(true, false, null, country, event);
 			value = '';
 			_lastWrittenValue = ''; // stamp
 			detailedValue = null;
@@ -312,9 +440,7 @@
 		// Treat input with no digits and no '+' as empty (e.g. "", whitespace-only, letters-only)
 		const isEffectivelyEmpty = !/[0-9+]/.test(rawInput);
 		if (isEffectivelyEmpty) {
-			if (shouldValidate) {
-				applyValidity(true, false, country);
-			}
+			applyValidity(true, false, country, country, event);
 			value = '';
 			_lastWrittenValue = ''; // stamp
 			detailedValue = null;
@@ -429,14 +555,13 @@
 		_lastWrittenValue = value; // stamp
 		onValueChange?.(value, detailedValue);
 
-		if (shouldValidate) {
-			applyValidity(
-				false,
-				detailedValue?.isPhoneValid ?? false,
-				resolvedCountry,
-				currCountry ?? country
-			);
-		}
+		applyValidity(
+			false,
+			detailedValue?.isPhoneValid ?? false,
+			resolvedCountry,
+			currCountry ?? country,
+			event
+		);
 	};
 
 	// Generate placeholder based on the autoPlaceholder option.
@@ -479,6 +604,23 @@
 		});
 	});
 
+	// Re-validate when what the rules depend on changes by content (plan 011):
+	// `allowedCountries`, `lockCountry`, `required`. Keyed by value so inline option
+	// objects don't re-validate on every render.
+	const validationRulesKey = $derived(
+		`${combinedOptions.lockCountry ? 1 : 0}|${(combinedOptions.allowedCountries ?? []).join(',')}|${required ? 1 : 0}`
+	);
+	let _lastValidationRulesKey = untrack(() => validationRulesKey);
+	$effect(() => {
+		const key = validationRulesKey;
+		untrack(() => {
+			if (key === _lastValidationRulesKey) return;
+			_lastValidationRulesKey = key;
+			if (inputValue === '') applyValidity(true, false, country, country, 'external');
+			else handleParsePhoneNumber(inputValue, country ?? null, 'external');
+		});
+	});
+
 	//Detect externally driven value changes (e.g. parent sets bind:value, or resets to '').
 	//The shadow `_lastWrittenValue` is stamped on every internal write inside
 	//handleParsePhoneNumber, so any difference here means the parent changed it.
@@ -489,7 +631,7 @@
 				// External change (parent set value): re-apply initialFormat so the
 				// display respects it, just like on initial load.
 				_showNationalFormat = initialFormat === 'national';
-				handleParsePhoneNumber(currentValue, country ?? null);
+				handleParsePhoneNumber(currentValue, country ?? null, 'external');
 			}
 		});
 	});
@@ -502,7 +644,7 @@
 		untrack(() => {
 			if (currentCountry !== _lastWrittenCountry) {
 				_lastWrittenCountry = currentCountry;
-				handleParsePhoneNumber(null, currentCountry ?? null);
+				handleParsePhoneNumber(null, currentCountry ?? null, 'external');
 			}
 		});
 	});
@@ -521,9 +663,22 @@
 			const currentCountry = country || initialCountry;
 			// handleParsePhoneNumber respects _showNationalFormat internally,
 			// so national format is applied automatically when initialFormat='national'. Later maybe this could be optional.
-			handleParsePhoneNumber(value, currentCountry);
+			handleParsePhoneNumber(value, currentCountry, 'external');
 		}
 		onLoad?.();
+
+		// A native form reset clears the field like `api.reset()`. The browser
+		// restores the control's default text after the event, so re-sync after it.
+		const form = inputNode?.form;
+		if (!form) return;
+		const onFormReset = () => {
+			reset();
+			setTimeout(() => {
+				if (inputNode) inputNode.value = inputValue;
+			});
+		};
+		form.addEventListener('reset', onFormReset);
+		return () => form.removeEventListener('reset', onFormReset);
 	});
 
 	/**
@@ -535,7 +690,17 @@
 	 */
 	const reset = ({ country: resetCountry = false }: { country?: boolean } = {}) => {
 		const targetCountry = resetCountry ? null : (defaultCountry ?? null);
-		applyValidity(true, false, targetCountry);
+		_touched = false;
+		_submitted = false;
+		_lastReportedValidity = null;
+		customError = null;
+		_prevCustomError = null;
+		if (!validationPolicy.legacy) {
+			// Back to untouched: no error until the field is blurred or checked again.
+			commitValidity(null);
+		} else {
+			applyValidity(true, false, targetCountry);
+		}
 		value = '';
 		_lastWrittenValue = '';
 		detailedValue = null;
@@ -552,16 +717,37 @@
 	 * @returns {{ valid: boolean; error: ValidationError }} - The validity status and error type.
 	 */
 	const checkValidity = (): { valid: boolean; error: ValidationError } => {
+		_touched = true;
+		_submitted = true;
+		_lastReportedValidity = null;
 		if (inputValue === '') {
 			applyValidity(true, false, country);
 		} else {
-			handleParsePhoneNumber(inputValue, country, true);
+			handleParsePhoneNumber(inputValue, country, 'check');
 		}
 		return { valid, error: validationError };
 	};
 
+	/**
+	 * The live validity, whatever `validateOn` says. Reports nothing and doesn't
+	 * mark the field touched. Includes `REQUIRED` for an empty required field and
+	 * counts `customError` as invalid.
+	 */
+	const getValidity = (): TelInputValidity => ({
+		valid: liveError === null && !customError,
+		error: liveError
+	});
+
+	// Native `invalid` (form submit, form.checkValidity()/reportValidity()) is a check.
+	const handleInvalid = (e: Event & { currentTarget: EventTarget & HTMLInputElement }) => {
+		if (!disabled && !readonly) checkValidity();
+		const { oninvalid } = rest;
+		oninvalid?.(e);
+	};
+
 	export const api = {
 		checkValidity,
+		getValidity,
 		reset
 	};
 </script>
@@ -569,7 +755,7 @@
 <input
 	data-testid="tel-input"
 	{...rest}
-	bind:this={el}
+	bind:this={inputNode}
 	{autocomplete}
 	class={classes}
 	{disabled}
@@ -583,6 +769,7 @@
 	type="tel"
 	value={inputValue}
 	onblur={handleBlur}
+	oninvalid={handleInvalid}
 	use:telInputAction={{
 		handler: handleInputAction,
 		onReject: disabled || readonly ? undefined : onReject,

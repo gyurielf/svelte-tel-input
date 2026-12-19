@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import userEvent from '@testing-library/user-event';
 import TelInput from '../lib/components/input/TelInput.svelte';
 import type { DetailedValue, ValidationError } from '../lib/types';
@@ -205,9 +206,9 @@ describe('TelInput Component', () => {
 			expect(mockValidityChange.mock.calls.at(-1)?.[0]).toBe(true);
 		});
 
-		it('should mark empty as invalid on blur when required is true', async () => {
+		it('should not raise REQUIRED on blur (only on checkValidity) when validateOn is blur', async () => {
 			const mockValidityChange = vi.fn();
-			const { getByTestId } = render(TelInput, {
+			const { getByTestId, component } = render(TelInput, {
 				props: {
 					value: '',
 					country: 'US',
@@ -221,8 +222,11 @@ describe('TelInput Component', () => {
 			await fireUserEvent.click(input);
 			await fireUserEvent.tab();
 
-			expect(mockValidityChange).toHaveBeenCalled();
-			expect(mockValidityChange.mock.calls.at(-1)?.[0]).toBe(false);
+			expect(mockValidityChange).not.toHaveBeenCalledWith(false, 'REQUIRED');
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+
+			expect(component.api.checkValidity()).toEqual({ valid: false, error: 'REQUIRED' });
+			expect(mockValidityChange).toHaveBeenLastCalledWith(false, 'REQUIRED');
 		});
 
 		it('should keep empty as valid on blur when required is false', async () => {
@@ -272,6 +276,7 @@ describe('TelInput Component', () => {
 			const mockUpdateCountry = vi.fn();
 			const { getByTestId } = render(TelInput, {
 				props: {
+					options: { validateOn: 'always' },
 					value: '',
 					country: 'US',
 					onValueChange: mockUpdateValue,
@@ -347,7 +352,7 @@ describe('TelInput Component', () => {
 			expect(mockValidityChange.mock.calls.at(-1)?.[0]).toBe(true);
 		});
 
-		it('should also validate on blur when validateOn is always', async () => {
+		it('should also validate on blur when validateOn is always (no duplicate report)', async () => {
 			const mockValidityChange = vi.fn();
 			const { getByTestId } = render(TelInput, {
 				props: {
@@ -364,8 +369,9 @@ describe('TelInput Component', () => {
 
 			await fireUserEvent.tab();
 
-			expect(mockValidityChange).toHaveBeenCalled();
-			expect(mockValidityChange.mock.calls.at(-1)?.[0]).toBe(true);
+			// Blur re-validates, but the state is unchanged, so nothing is re-reported.
+			expect(mockValidityChange).not.toHaveBeenCalled();
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
 		});
 
 		it('should mark empty as invalid on input when required is true and validateOn is always', async () => {
@@ -473,6 +479,7 @@ describe('TelInput Component', () => {
 			const mockValidityChange = vi.fn();
 			const { getByTestId } = render(TelInput, {
 				props: {
+					options: { validateOn: 'always' },
 					value: '',
 					country: 'US',
 					required: false,
@@ -492,6 +499,7 @@ describe('TelInput Component', () => {
 			const mockValidityChange = vi.fn();
 			const { getByTestId } = render(TelInput, {
 				props: {
+					options: { validateOn: 'always' },
 					value: '',
 					country: 'US',
 					required: true,
@@ -511,6 +519,7 @@ describe('TelInput Component', () => {
 			const mockValidityChange = vi.fn();
 			const { getByTestId } = render(TelInput, {
 				props: {
+					options: { validateOn: 'always' },
 					value: '',
 					country: 'US',
 					required: false,
@@ -586,6 +595,7 @@ describe('TelInput Component', () => {
 			const mockValidityChange = vi.fn();
 			const { rerender } = render(TelInput, {
 				props: {
+					options: { validateOn: 'always' },
 					value: '',
 					country: 'US',
 					onValidityChange: mockValidityChange
@@ -600,6 +610,7 @@ describe('TelInput Component', () => {
 			const mockValidityChange = vi.fn();
 			const { rerender } = render(TelInput, {
 				props: {
+					options: { validateOn: 'always' },
 					value: '',
 					country: 'US',
 					required: true,
@@ -716,6 +727,7 @@ describe('TelInput Component', () => {
 			const mockValidityChange = vi.fn();
 			const { rerender } = render(TelInput, {
 				props: {
+					options: { validateOn: 'always' },
 					value: '',
 					country: 'US',
 					onValidityChange: mockValidityChange
@@ -1022,6 +1034,7 @@ describe('TelInput Component', () => {
 			const mockValidityChange = vi.fn();
 			const { rerender } = render(TelInput, {
 				props: {
+					options: { validateOn: 'always' },
 					value: '',
 					country: 'US',
 					onValidityChange: mockValidityChange
@@ -1061,6 +1074,7 @@ describe('TelInput Component', () => {
 			const mockValidityChange = vi.fn();
 			const { rerender } = render(TelInput, {
 				props: {
+					options: { validateOn: 'always' },
 					value: '+12154567890',
 					country: 'US',
 					onValidityChange: mockValidityChange
@@ -1363,6 +1377,7 @@ describe('TelInput Component', () => {
 					props: {
 						value: '',
 						country,
+						options: { validateOn: 'always' },
 						onValueChange: mockUpdateValue,
 						onValidityChange: mockUpdateValid
 					}
@@ -1407,6 +1422,7 @@ describe('TelInput Component', () => {
 					props: {
 						value: '',
 						country,
+						options: { validateOn: 'always' },
 						onValueChange: mockUpdateValue,
 						onValidityChange: mockUpdateValid
 					}
@@ -2144,7 +2160,12 @@ describe('TelInput Component', () => {
 
 		it('should set aria-invalid="true" when valid is false', async () => {
 			const { getByTestId, rerender } = render(TelInput, {
-				props: { value: '+12154567890', country: 'US', required: true }
+				props: {
+					value: '+12154567890',
+					country: 'US',
+					required: true,
+					options: { validateOn: 'always' }
+				}
 			});
 			// Rerender with an invalid value to trigger aria-invalid
 			await rerender({ value: 'garbage', required: true });
@@ -2156,6 +2177,554 @@ describe('TelInput Component', () => {
 				props: { value: '', country: 'US', 'aria-invalid': true }
 			});
 			expect(getByTestId('tel-input').getAttribute('aria-invalid')).toBe('true');
+		});
+	});
+
+	// Plan 018 + research R06: "reward early, punish late" = `validateOn: 'eager'`.
+	describe('validateOn: eager timing', () => {
+		const renderBlur = (props: Record<string, unknown> = {}) => {
+			const onValidityChange = vi.fn();
+			const result = render(TelInput, {
+				props: {
+					value: '',
+					country: 'US',
+					options: { validateOn: 'eager' },
+					onValidityChange,
+					...props
+				}
+			});
+			const input = result.getByTestId('tel-input') as HTMLInputElement;
+			return { ...result, input, onValidityChange };
+		};
+
+		it('does not report on a parent country change before the field is touched', async () => {
+			const { rerender, input, onValidityChange } = renderBlur({ required: true });
+			await rerender({ country: 'HU' });
+			expect(onValidityChange).not.toHaveBeenCalled();
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+		});
+
+		it('does not report on a parent value change before the field is touched', async () => {
+			const { rerender, input, onValidityChange } = renderBlur();
+			await rerender({ value: '+1215' });
+			expect(onValidityChange).not.toHaveBeenCalled();
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+		});
+
+		it('reports a parent value change once the field is touched', async () => {
+			const { rerender, input, onValidityChange } = renderBlur();
+			await fireUserEvent.click(input);
+			await fireUserEvent.tab();
+			await rerender({ value: '+1215' });
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'TOO_SHORT');
+		});
+
+		it('does not report an invalid initial value on mount; checkValidity() does', async () => {
+			const { component, onValidityChange } = renderBlur({ value: '+1999' });
+			expect(onValidityChange).not.toHaveBeenCalled();
+			expect(component.api.checkValidity()).toEqual({ valid: false, error: 'TOO_SHORT' });
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'TOO_SHORT');
+		});
+
+		it('never reports while typing before the first blur', async () => {
+			const { input, onValidityChange } = renderBlur();
+			await fireUserEvent.type(input, '2');
+			expect(onValidityChange).not.toHaveBeenCalled();
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+		});
+
+		it('clears the error live once the number becomes valid (no second blur)', async () => {
+			const { input, onValidityChange } = renderBlur();
+			await fireUserEvent.type(input, '215');
+			expect(onValidityChange).not.toHaveBeenCalled();
+			await fireUserEvent.tab();
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'TOO_SHORT');
+			expect(input.getAttribute('aria-invalid')).toBe('true');
+
+			await fireUserEvent.click(input);
+			await fireUserEvent.keyboard('{End}');
+			await fireUserEvent.type(input, '4567890');
+			expect(onValidityChange).toHaveBeenLastCalledWith(true, null);
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+		});
+
+		it('regression (R06): clear → retype a valid number drops the stale TOO_SHORT', async () => {
+			const { input, onValidityChange } = renderBlur({ country: 'HU' });
+			await fireUserEvent.type(input, '2');
+			await fireUserEvent.tab();
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'TOO_SHORT');
+
+			await fireUserEvent.clear(input);
+			// Not required: an empty field is valid, so the error clears right away.
+			expect(onValidityChange).toHaveBeenLastCalledWith(true, null);
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+
+			// Retyping goes through invalid partials: no new error while typing...
+			onValidityChange.mockClear();
+			await fireUserEvent.type(input, '201234567');
+			expect(input.value).toBe('20 123 4567');
+			// ...and the final valid state is reported.
+			expect(onValidityChange.mock.calls.every(([v]) => v === true)).toBe(true);
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+		});
+
+		it('touched + required: clearing hides the error; REQUIRED waits for the first submit', async () => {
+			const { component, input, onValidityChange } = renderBlur({
+				country: 'HU',
+				required: true
+			});
+			await fireUserEvent.type(input, '2');
+			await fireUserEvent.tab();
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'TOO_SHORT');
+
+			// Clearing to retype is fixing, not a new mistake.
+			await fireUserEvent.clear(input);
+			expect(onValidityChange).toHaveBeenLastCalledWith(true, null);
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+			await fireUserEvent.tab();
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+
+			// After a submit, an emptied required field is flagged.
+			component.api.checkValidity();
+			await tick();
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'REQUIRED');
+			await fireUserEvent.click(input);
+			await fireUserEvent.type(input, '2');
+			// The shown error stays, updated, until the number is valid.
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'TOO_SHORT');
+			await fireUserEvent.clear(input);
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'REQUIRED');
+			await fireUserEvent.tab();
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'REQUIRED');
+		});
+
+		it('keeps a shown error while the user fixes it, and clears it on the valid keystroke', async () => {
+			const { input, onValidityChange } = renderBlur();
+			await fireUserEvent.type(input, '215');
+			await fireUserEvent.tab();
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'TOO_SHORT');
+			onValidityChange.mockClear();
+
+			await fireUserEvent.click(input);
+			await fireUserEvent.keyboard('{End}');
+			await fireUserEvent.type(input, '456789');
+			// Still unfinished: the error stays (no off/on flicker of aria-invalid).
+			expect(onValidityChange).not.toHaveBeenCalled();
+			expect(input.getAttribute('aria-invalid')).toBe('true');
+
+			await fireUserEvent.type(input, '0');
+			expect(onValidityChange).toHaveBeenLastCalledWith(true, null);
+			expect(onValidityChange).toHaveBeenCalledTimes(1);
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+		});
+
+		it('touched + required: a parent country change that empties the field drops the error', async () => {
+			const { component, input, onValidityChange, rerender } = renderBlur({ required: true });
+			await fireUserEvent.type(input, '215');
+			await fireUserEvent.tab();
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'TOO_SHORT');
+
+			await rerender({ country: 'HU' });
+			expect(onValidityChange).toHaveBeenLastCalledWith(true, null);
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+
+			expect(component.api.checkValidity()).toEqual({ valid: false, error: 'REQUIRED' });
+		});
+
+		it('shows an error on the last digit when a full-length number is invalid (no blur)', async () => {
+			const { input, onValidityChange, component } = renderBlur();
+			await fireUserEvent.type(input, '023456789');
+			expect(onValidityChange).not.toHaveBeenCalled();
+			// The next digit would be rejected: more typing can't fix this number.
+			await fireUserEvent.type(input, '0');
+			expect(component.api.getValidity().valid).toBe(false);
+			expect(onValidityChange).toHaveBeenCalledTimes(1);
+			expect(onValidityChange.mock.calls[0][0]).toBe(false);
+			expect(input.getAttribute('aria-invalid')).toBe('true');
+
+			// Deleting a digit to fix it updates the error: still not a valid number.
+			await fireUserEvent.keyboard('{Backspace}');
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'TOO_SHORT');
+		});
+
+		it('a paste is a finished entry: a wrong pasted number is flagged at once', async () => {
+			const { input, onValidityChange } = renderBlur();
+			await fireUserEvent.click(input);
+			await fireUserEvent.paste('215 456');
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'TOO_SHORT');
+			expect(input.getAttribute('aria-invalid')).toBe('true');
+
+			input.setSelectionRange(0, input.value.length);
+			await fireUserEvent.paste('215 456 7890');
+			expect(onValidityChange).toHaveBeenLastCalledWith(true, null);
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+		});
+
+		it('touched + valid → invalid by deleting a digit: no new error until blur', async () => {
+			const { input, onValidityChange } = renderBlur();
+			await fireUserEvent.type(input, '2154567890');
+			await fireUserEvent.tab();
+			expect(onValidityChange).toHaveBeenLastCalledWith(true, null);
+
+			onValidityChange.mockClear();
+			await fireUserEvent.click(input);
+			await fireUserEvent.keyboard('{End}{Backspace}');
+			expect(input.value).toBe('215 456 789');
+			expect(onValidityChange).not.toHaveBeenCalled();
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+
+			await fireUserEvent.tab();
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'TOO_SHORT');
+		});
+
+		it('reset() returns to untouched: reports (true, null), then typing stays silent', async () => {
+			const { component, input, onValidityChange } = renderBlur({ required: true });
+			await fireUserEvent.type(input, '215');
+			await fireUserEvent.tab();
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'TOO_SHORT');
+
+			component.api.reset();
+			await Promise.resolve();
+			expect(onValidityChange).toHaveBeenLastCalledWith(true, null);
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+
+			onValidityChange.mockClear();
+			await fireUserEvent.type(input, '2');
+			expect(onValidityChange).not.toHaveBeenCalled();
+		});
+
+		it("guard: 'always' still reports a parent country change immediately", async () => {
+			const { rerender, onValidityChange } = renderBlur({
+				required: true,
+				options: { validateOn: 'always' }
+			});
+			await rerender({ country: 'HU' });
+			expect(onValidityChange).toHaveBeenCalledWith(false, 'REQUIRED');
+		});
+
+		it('REQUIRED is not raised by blurring an empty field, only by checkValidity()', async () => {
+			const { component, input, onValidityChange } = renderBlur({ required: true });
+			await fireUserEvent.click(input);
+			await fireUserEvent.tab();
+			expect(onValidityChange).not.toHaveBeenCalledWith(false, 'REQUIRED');
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+
+			expect(component.api.checkValidity()).toEqual({ valid: false, error: 'REQUIRED' });
+			await tick();
+			expect(input.getAttribute('aria-invalid')).toBe('true');
+		});
+	});
+
+	describe('validateOn: other timings', () => {
+		const renderWith = (
+			validateOn: unknown,
+			props: Record<string, unknown> = {}
+		): ReturnType<typeof render<typeof TelInput>> & {
+			input: HTMLInputElement;
+			onValidityChange: ReturnType<typeof vi.fn>;
+		} => {
+			const onValidityChange = vi.fn();
+			const result = render(TelInput, {
+				props: {
+					value: '',
+					country: 'US',
+					options: { validateOn },
+					onValidityChange,
+					...props
+				}
+			} as never);
+			const input = result.getByTestId('tel-input') as HTMLInputElement;
+			return { ...result, input, onValidityChange };
+		};
+
+		it("'blur': a shown error stays while typing a fix and clears on the next blur", async () => {
+			const { input, onValidityChange } = renderWith('blur');
+			await fireUserEvent.type(input, '215');
+			await fireUserEvent.tab();
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'TOO_SHORT');
+
+			onValidityChange.mockClear();
+			await fireUserEvent.click(input);
+			await fireUserEvent.keyboard('{End}');
+			await fireUserEvent.type(input, '4567890');
+			expect(onValidityChange).not.toHaveBeenCalled();
+			expect(input.getAttribute('aria-invalid')).toBe('true');
+
+			await fireUserEvent.tab();
+			expect(onValidityChange).toHaveBeenLastCalledWith(true, null);
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+		});
+
+		it("'blur': a parent country change before touch is silent", async () => {
+			const { rerender, onValidityChange } = renderWith('blur', { required: true });
+			await rerender({ country: 'HU' });
+			expect(onValidityChange).not.toHaveBeenCalled();
+		});
+
+		it("'submit': blur shows nothing, checkValidity() raises, typing a fix clears", async () => {
+			const { component, input, onValidityChange } = renderWith('submit');
+			await fireUserEvent.type(input, '215');
+			await fireUserEvent.tab();
+			expect(onValidityChange).not.toHaveBeenCalledWith(false, 'TOO_SHORT');
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+
+			expect(component.api.checkValidity()).toEqual({ valid: false, error: 'TOO_SHORT' });
+			await tick();
+			expect(input.getAttribute('aria-invalid')).toBe('true');
+
+			await fireUserEvent.click(input);
+			await fireUserEvent.keyboard('{End}');
+			await fireUserEvent.type(input, '4567890');
+			expect(onValidityChange).toHaveBeenLastCalledWith(true, null);
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+		});
+
+		it("'submit': after the first submit, errors appear on blur", async () => {
+			const { component, input, onValidityChange } = renderWith('submit');
+			await fireUserEvent.type(input, '215');
+			component.api.checkValidity();
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'TOO_SHORT');
+
+			await fireUserEvent.click(input);
+			await fireUserEvent.keyboard('{End}');
+			await fireUserEvent.type(input, '4567890');
+			expect(onValidityChange).toHaveBeenLastCalledWith(true, null);
+			// Breaking a valid number raises nothing while typing...
+			await fireUserEvent.keyboard('{Backspace}');
+			expect(onValidityChange).toHaveBeenLastCalledWith(true, null);
+			// ...but blur does, now that the form was submitted.
+			await fireUserEvent.tab();
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'TOO_SHORT');
+
+			// reset() forgets the submit.
+			component.api.reset();
+			await fireUserEvent.type(input, '215');
+			await fireUserEvent.tab();
+			expect(onValidityChange).toHaveBeenLastCalledWith(true, null);
+		});
+
+		it("{ raise: 'input', clear: 'blur' }: raises while typing, clears only on blur", async () => {
+			const { input, onValidityChange } = renderWith({ raise: 'input', clear: 'blur' });
+			await fireUserEvent.type(input, '2');
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'TOO_SHORT');
+
+			await fireUserEvent.type(input, '154567890');
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'TOO_SHORT');
+
+			await fireUserEvent.tab();
+			expect(onValidityChange).toHaveBeenLastCalledWith(true, null);
+		});
+	});
+
+	describe('validity reporting: dedupe, live truth, external errors, native forms', () => {
+		it('onValidityChange fires only when (valid, error) changes; check and reset always fire', async () => {
+			const onValidityChange = vi.fn();
+			const { getByTestId, component } = render(TelInput, {
+				props: {
+					value: '',
+					country: 'US',
+					options: { validateOn: 'always' },
+					onValidityChange
+				}
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			await fireUserEvent.type(input, '215');
+			expect(onValidityChange.mock.calls).toEqual([[false, 'TOO_SHORT']]);
+
+			await fireUserEvent.type(input, '4567890');
+			expect(onValidityChange.mock.calls).toEqual([
+				[false, 'TOO_SHORT'],
+				[true, null]
+			]);
+
+			component.api.checkValidity();
+			expect(onValidityChange).toHaveBeenCalledTimes(3);
+
+			component.api.reset();
+			component.api.reset();
+			expect(onValidityChange).toHaveBeenCalledTimes(5);
+		});
+
+		it('re-validates when allowedCountries changes by content (plan 011)', async () => {
+			const onValidityChange = vi.fn();
+			const { rerender } = render(TelInput, {
+				props: {
+					value: '+36201234567',
+					country: 'HU',
+					options: { validateOn: 'always', allowedCountries: ['US', 'HU'] },
+					onValidityChange
+				}
+			});
+			onValidityChange.mockClear();
+
+			await rerender({ options: { validateOn: 'always', allowedCountries: ['US', 'HU'] } });
+			expect(onValidityChange).not.toHaveBeenCalled();
+
+			await rerender({ options: { validateOn: 'always', allowedCountries: ['US'] } });
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'COUNTRY_NOT_ALLOWED');
+
+			await rerender({ options: { validateOn: 'always', allowedCountries: ['US', 'HU'] } });
+			expect(onValidityChange).toHaveBeenLastCalledWith(true, null);
+		});
+
+		it('re-validates an empty field when required changes', async () => {
+			const onValidityChange = vi.fn();
+			const { rerender } = render(TelInput, {
+				props: {
+					value: '',
+					country: 'US',
+					options: { validateOn: 'always' },
+					onValidityChange
+				}
+			});
+			await rerender({ required: true });
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'REQUIRED');
+			await rerender({ required: false });
+			expect(onValidityChange).toHaveBeenLastCalledWith(true, null);
+		});
+
+		it('api.getValidity() returns the live result without reporting or touching', async () => {
+			const onValidityChange = vi.fn();
+			const { getByTestId, component } = render(TelInput, {
+				props: {
+					value: '',
+					country: 'US',
+					required: true,
+					options: { validateOn: 'eager' },
+					onValidityChange
+				}
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			expect(component.api.getValidity()).toEqual({ valid: false, error: 'REQUIRED' });
+			await fireUserEvent.type(input, '215');
+			expect(component.api.getValidity()).toEqual({ valid: false, error: 'TOO_SHORT' });
+			// Still untouched: nothing reported, typing stays silent.
+			expect(onValidityChange).not.toHaveBeenCalled();
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+		});
+
+		it("'eager' raises an error typing can't fix while typing, even untouched", async () => {
+			const onValidityChange = vi.fn();
+			const { getByTestId } = render(TelInput, {
+				props: {
+					value: '',
+					country: 'HU',
+					options: { validateOn: 'eager', allowedCountries: ['HU'] },
+					onValidityChange
+				}
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+			await fireUserEvent.type(input, '+1215');
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'COUNTRY_NOT_ALLOWED');
+			expect(input.getAttribute('aria-invalid')).toBe('true');
+		});
+
+		it("'blur' does not raise COUNTRY_NOT_ALLOWED while typing", async () => {
+			const onValidityChange = vi.fn();
+			const { getByTestId } = render(TelInput, {
+				props: {
+					value: '',
+					country: 'HU',
+					options: { validateOn: 'blur', allowedCountries: ['HU'] },
+					onValidityChange
+				}
+			});
+			await fireUserEvent.type(getByTestId('tel-input'), '+1215');
+			expect(onValidityChange).not.toHaveBeenCalled();
+		});
+
+		it('customError marks the field invalid and clears on the next edit', async () => {
+			const onValidityChange = vi.fn();
+			const { getByTestId, rerender, component } = render(TelInput, {
+				props: {
+					value: '+12154567890',
+					country: 'US',
+					customError: 'Already registered',
+					onValidityChange
+				}
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+			await tick();
+			expect(input.getAttribute('aria-invalid')).toBe('true');
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, null);
+			expect(component.api.getValidity()).toEqual({ valid: false, error: null });
+
+			await fireUserEvent.click(input);
+			await fireUserEvent.keyboard('{End}{Backspace}');
+			await fireUserEvent.type(input, '1');
+			expect(input.hasAttribute('aria-invalid')).toBe(false);
+			expect(onValidityChange).toHaveBeenLastCalledWith(true, null);
+
+			await rerender({ customError: 'Taken' });
+			expect(input.getAttribute('aria-invalid')).toBe('true');
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, null);
+		});
+
+		it('the native invalid event counts as a check (empty required field)', async () => {
+			const onValidityChange = vi.fn();
+			const { getByTestId } = render(TelInput, {
+				props: {
+					value: '',
+					country: 'US',
+					required: true,
+					options: { validateOn: 'eager' },
+					onValidityChange
+				}
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+			expect(input.checkValidity()).toBe(false); // native required → fires `invalid`
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'REQUIRED');
+		});
+
+		it('nativeValidation mirrors the live result into the custom validity', async () => {
+			const { getByTestId } = render(TelInput, {
+				props: {
+					value: '',
+					country: 'US',
+					required: true,
+					options: {
+						validateOn: 'eager',
+						nativeValidation: (error: string) => `Phone: ${error}`
+					}
+				}
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+			await tick();
+			// REQUIRED is left to the native `required` attribute.
+			expect(input.validity.customError).toBe(false);
+			expect(input.validity.valueMissing).toBe(true);
+
+			await fireUserEvent.type(input, '215');
+			expect(input.validationMessage).toBe('Phone: TOO_SHORT');
+
+			await fireUserEvent.type(input, '4567890');
+			expect(input.validity.valid).toBe(true);
+		});
+
+		it('without nativeValidation the custom validity is left alone', async () => {
+			const { getByTestId } = render(TelInput, { props: { value: '', country: 'US' } });
+			const input = getByTestId('tel-input') as HTMLInputElement;
+			await fireUserEvent.type(input, '215');
+			expect(input.validity.customError).toBe(false);
+		});
+
+		it('a native form reset resets the field', async () => {
+			const form = document.createElement('form');
+			document.body.appendChild(form);
+			const onValueChange = vi.fn();
+			const { getByTestId } = render(TelInput, {
+				target: form,
+				props: { value: '', country: 'US', onValueChange }
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+			await fireUserEvent.type(input, '2154567890');
+			form.reset();
+			await new Promise((r) => setTimeout(r));
+			expect(input.value).toBe('');
+			expect(onValueChange).toHaveBeenLastCalledWith('', null);
+			form.remove();
 		});
 	});
 });

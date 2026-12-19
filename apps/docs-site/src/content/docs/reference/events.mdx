@@ -11,7 +11,7 @@ description: Callback props for reacting to TelInput state changes.
 |----------|-----------|------------|
 | `onValueChange` | `(value: string, details: Partial<DetailedValue> \| null) => void` | The E.164 value or detailed value changes |
 | `onCountryChange` | `(country: CountryCode \| null) => void` | The country is auto-detected from a dial code |
-| `onValidityChange` | `(valid: boolean, error: ValidationError) => void` | The validity state changes |
+| `onValidityChange` | `(valid: boolean, error: ValidationError) => void` | The shown `(valid, error)` pair changes (timing follows [`validateOn`](/reference/options/#validation-modes)), plus every `api.checkValidity()` and `api.reset()` |
 | `onError` | `(error: string) => void` | A parse error occurs |
 | `onReject` | `(detail: RejectDetail) => void` | An edit, or part of it, is refused (e.g. a digit typed into a number that is already at its maximum length, or an extension cut off a pasted number) |
 | `onLoad` | `() => void` | The component has initialized (fires once) |

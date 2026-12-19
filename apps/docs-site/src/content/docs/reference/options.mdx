@@ -10,7 +10,7 @@ The `options` prop accepts a `TelInputOptions` object. All fields are optional â
   options={{
     autoPlaceholder: true,
     spaces: true,
-    validateOn: 'always'
+    validateOn: 'eager'
   }}
 />
 ```
@@ -21,23 +21,97 @@ The `options` prop accepts a `TelInputOptions` object. All fields are optional â
 |--------|------|---------|-------------|
 | `autoPlaceholder` | `boolean` | `true` | Generates a country-specific placeholder. E.g. for `US`: `+1 201 555 0123`. Overridden by the `placeholder` prop. Use the [`placeholderFormat`](/reference/props/#placeholderformat) prop to control whether the placeholder includes the dial code. |
 | `spaces` | `boolean` | `true` | When `true`, the input displays `detailedValue.formattedNumber` (spaces-only format, e.g. `215 456 7890`). When `false`, shows raw digits without any separators. |
-| `validateOn` | `'input' \| 'blur' \| 'always'` | `'always'` | Controls when validation runs. See below. |
+| `validateOn` | `'eager' \| 'blur' \| 'submit' \| 'always' \| 'input' \| ValidationTiming` | `'eager'` | When validation results are shown. See below. |
 | `allowedCountries` | `CountryCode[]` | `undefined` | Restrict to a set of countries. Numbers from other countries are marked invalid with `'COUNTRY_NOT_ALLOWED'`. |
 | `lockCountry` | `boolean` | `false` | Prevent the country from changing when the user types a different dial code. |
+| `nativeValidation` | `boolean \| (error) => string` | `false` | Take part in the browser's constraint validation, so a native form submit is blocked while the number is invalid. See [Native validation](#native-validation). |
 
 ## Validation modes
 
-### `'always'` (default)
+`validateOn` controls when results are **shown**: `valid`, `validationError`, `aria-invalid` and `onValidityChange`. The live result is always available as the bindable [`validity`](/reference/props/#validity) prop, from [`api.getValidity()`](/reference/api/#getvalidity) and in `detailedValue`. `api.checkValidity()` (or a native form submit) always validates and shows the result. Gate submission on the live result; render errors from `validationError`.
 
-Validates on every keystroke **and** on blur. The `valid` prop updates in real-time.
+| Mode | A new error appears | A shown error clears | Before the first blur |
+|---|---|---|---|
+| `'eager'` (default) | on blur or paste; while typing only if more typing can't fix it | as soon as it's fixed (until then it stays and updates) | only errors more typing can't fix |
+| `'blur'` | on blur or paste | on the next blur | nothing |
+| `'submit'` | on submit, then like `'eager'` | as soon as it's fixed (until then it stays and updates) | nothing |
+| `'always'` | on every keystroke and blur | on every keystroke | everything, from the first digit |
+| `'input'` | on every keystroke | on every keystroke | everything, from the first digit |
 
-### `'input'`
+### `'eager'`: the default
 
-Validates on every keystroke only.
+A phone number has a known length, so the field can tell "still typing" from "finished and wrong". `'eager'` uses that:
 
-### `'blur'`
+> While typing, show only errors more typing can't fix. Show everything else on blur. Once an error is shown, keep it up to date while the user fixes it, and clear it as soon as it is fixed.
 
-Validates only when the input loses focus. No red/invalid state flashing during typing â€” best for forms.
+- **Typing a partial number never shows an error.** `215` is not a mistake, it's an unfinished number.
+- **A finished wrong number is flagged on its last digit.** Once the number has its maximum length for the country, the input rejects further digits, so an invalid number (e.g. a US number with area code `023`) can't be fixed by typing: the error appears right away, no blur needed. The same goes for `TOO_LONG`, `INVALID_COUNTRY` and `COUNTRY_NOT_ALLOWED` (e.g. a `+1` number when only `HU` is allowed).
+- **Blur shows what's left.** Type `215`, tab away â†’ `TOO_SHORT`.
+- **The error stays until the number is fixed.** Click back and type more digits: the error stays (its code updates as you type) and clears on the keystroke that makes the number valid, so the error disappearing means the fix worked. Clearing the field to retype removes the error without flagging `REQUIRED`.
+- **A paste, drop or autofill is a finished entry**, judged like a blur: a wrong pasted number is flagged at once.
+
+Generic form libraries can't do this: they don't know when a phone number is complete, so they either flag a partial number from the first digit or wait for blur even when the number can no longer be fixed.
+
+### Rules for `'eager'`, `'blur'` and `'submit'`
+
+- **Parent changes don't raise errors before the field is touched.** The parent changing `value` / `country` / `required` / options, and the initial `value`, update `detailedValue` and `validity` but show no new error. Blurring the field (or calling `api.checkValidity()`) marks it touched. Programmatic changes never do.
+- **`REQUIRED` waits for the first submit**: `api.checkValidity()` or a native form submit (the browser's `invalid` event). Tabbing through an empty required field shows nothing, and a field that showed an error and is then emptied (by the user, or by a parent `country` change) shows none.
+- **After the first submit**, `REQUIRED` may also appear on blur, and `'submit'` shows new errors on blur, like `'eager'`.
+- **`api.reset()`** returns the field to untouched and not submitted, and reports `(true, null)`, even if `required`.
+
+```svelte
+<script lang="ts">
+  let telInput;
+  let value = $state('');
+  let validationError = $state(null);
+</script>
+
+<form
+  onsubmit={(e) => {
+    if (!telInput.api.checkValidity().valid) e.preventDefault();
+  }}
+>
+  <TelInput bind:this={telInput} bind:value bind:validationError required />
+  {#if validationError}<p>{validationError}</p>{/if}
+  <button type="submit">Save</button>
+</form>
+```
+
+### `'always'` and `'input'`
+
+Validate on every keystroke (`'always'` also on blur). A partial number is reported as `TOO_SHORT`, so the field is marked `aria-invalid` from the first digit. `'always'` was the default before v5; pass `options={{ validateOn: 'always' }}` to keep that behaviour.
+
+### Custom timing: `{ raise, clear }`
+
+Pass a `ValidationTiming` object to pick the two moments yourself:
+
+- `raise`: the earliest event that may show a **new** error: `'input'`, `'blur'` or `'submit'` (`api.checkValidity()` or a native submit). Later events may too, so `raise: 'blur'` raises on blur **and** on submit. A paste counts as a blur.
+- `clear`: when an error that is already shown may clear or change: `'input'` or `'blur'`. With `'input'`, a shown error stays and updates while the user types, and clears as soon as the number is valid.
+- `unfixableOnInput` (default `false`): show errors more typing can't fix while typing.
+
+`'eager'` is `{ raise: 'blur', clear: 'input', unfixableOnInput: true }`, `'blur'` is `{ raise: 'blur', clear: 'blur' }` and `'submit'` is `{ raise: 'submit', clear: 'input' }`. The rules above (nothing raised by parent changes before touch unless `raise: 'input'`, `REQUIRED` after the first submit) apply to every object.
+
+### Native validation
+
+With `nativeValidation`, the input's custom validity follows the live result (`setCustomValidity`), so:
+
+- a native form submit is blocked while the number is invalid, and the browser focuses the field;
+- the submit fires the `invalid` event, which shows the error (it counts as `api.checkValidity()`);
+- `:invalid` and `:user-invalid` match.
+
+`REQUIRED` is left to the native `required` attribute and the browser's own localized message. For other errors the message is `'Invalid phone number'`, or what your function returns. `customError`, when set, is the message. Without `nativeValidation`, only the native `required` check blocks a submit; an invalid number goes through unless you call `api.checkValidity()` in your submit handler.
+
+```svelte
+<TelInput
+  required
+  options={{
+    validateOn: 'eager',
+    nativeValidation: (error) => (error === 'TOO_SHORT' ? 'The number is too short' : 'Check the number')
+  }}
+/>
+```
+
+A native form reset (`<button type="reset">`, `form.reset()`) resets the field like `api.reset()`, with or without this option.
 
 ## Allowed countries
 
@@ -100,7 +174,7 @@ import type { TelInputOptions } from 'svelte-tel-input/types';
 const options: TelInputOptions = {
   autoPlaceholder: true,
   spaces: true,
-  validateOn: 'blur',
+  validateOn: 'eager',
   allowedCountries: ['US', 'HU'],
   lockCountry: false
 };

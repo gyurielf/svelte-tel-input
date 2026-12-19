@@ -10,3 +10,18 @@ export async function switchTab(page: Page, name: 'Usage' | 'Validation' | 'Even
 	await page.getByRole('tab', { name }).click();
 	await expect(page.getByTestId('tel-input')).toHaveCount(1);
 }
+
+/**
+ * Pick a `validateOn` mode in the Validation tab's options, then go back to `returnTo`.
+ * The playground uses the library default (`'eager'`); tests about live, every-change
+ * validation pick `'always'`.
+ */
+export async function setValidateOn(
+	page: Page,
+	mode: 'eager' | 'blur' | 'submit' | 'always' | 'input',
+	returnTo?: 'Usage' | 'Validation' | 'Events' | 'API'
+) {
+	await switchTab(page, 'Validation');
+	await page.locator('select[id^="validateOn-"]').selectOption(mode);
+	if (returnTo && returnTo !== 'Validation') await switchTab(page, returnTo);
+}

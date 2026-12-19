@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { switchTab } from './helpers';
+import { setValidateOn, switchTab } from './helpers';
 
 function panel(page: import('@playwright/test').Page) {
 	return page.getByTestId('api-test-panel');
@@ -17,7 +17,8 @@ test.describe('validationError binding', () => {
 		await page.goto('/playground');
 		await expect(page.locator('#states-button')).toBeEnabled({ timeout: 15000 });
 		await expect(page.getByTestId('tel-input')).toBeVisible();
-		await switchTab(page, 'API');
+		// Live validation: these tests check that external changes are reported at once.
+		await setValidateOn(page, 'always', 'API');
 		await expect(page.getByTestId('bind-set-value-btn')).toBeVisible();
 	});
 

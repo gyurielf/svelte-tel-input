@@ -29,6 +29,7 @@
 	"scripts": {
 		"check:publint": "publint . --strict",
 		"convert": "node ./scripts/convertExamples.js",
+		"dev": "vite dev",
 		"package:watch": "svelte-kit sync && svelte-package --watch",
 		"package": "svelte-kit sync && pnpm run convert && svelte-package && pnpm run check:publint",
 		"svelte-check": "svelte-kit sync && svelte-check --ignore 'dist,build,coverage,.svelte-kit,package' --fail-on-warnings --no-tsconfig",
