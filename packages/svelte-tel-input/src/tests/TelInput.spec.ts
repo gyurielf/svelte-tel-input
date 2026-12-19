@@ -760,6 +760,22 @@ describe('TelInput Component', () => {
 			await fireUserEvent.type(input, '+447947123456');
 			expect(mockUpdateCountry).toHaveBeenCalled();
 		});
+
+		it('keeps CA for a Canadian area code added after the original list (263)', async () => {
+			const onCountryChange = vi.fn();
+			const onValueChange = vi.fn();
+			const { getByTestId } = render(TelInput, {
+				props: { value: '', country: 'CA', onCountryChange, onValueChange }
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			await fireUserEvent.type(input, '+12635550123');
+
+			expect(onCountryChange).not.toHaveBeenCalledWith('US');
+			const [lastValue, lastDetails] = onValueChange.mock.calls.at(-1)!;
+			expect(lastValue).toBe('+12635550123');
+			expect(lastDetails?.countryCode).toBe('CA');
+		});
 	});
 
 	describe('lockCountry option', () => {

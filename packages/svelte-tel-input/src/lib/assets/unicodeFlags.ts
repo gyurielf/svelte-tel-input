@@ -10,7 +10,7 @@ export const countryUnicodeFlags: UnicodeFlag = {
 	AD: '&#x1F1E6;&#x1F1E9;', // Andorra
 	AO: '&#x1F1E6;&#x1F1F4;', // Angola
 	AI: '&#x1F1E6;&#x1F1EE;', // Anguilla
-	// "AQ": "&#127988;", // Antarctica
+	// "AQ": "&#x1F1E6;&#x1F1F6;", // Antarctica
 	AG: '&#x1F1E6;&#x1F1EC;', // Antigua & Barbuda
 	AR: '&#x1F1E6;&#x1F1F7;', // Argentina
 	AM: '&#x1F1E6;&#x1F1F2;', // Armenia
@@ -109,7 +109,7 @@ export const countryUnicodeFlags: UnicodeFlag = {
 	JP: '&#x1F1EF;&#x1F1F5;', // Japan
 	JE: '&#x1F1EF;&#x1F1EA;', // Jersey
 	JO: '&#x1F1EF;&#x1F1F4;', // Jordan
-	KZ: '&#x1F1FF;&#x1F1FF;', // Kazakhstan
+	KZ: '&#x1F1F0;&#x1F1FF;', // Kazakhstan
 	KE: '&#x1F1F0;&#x1F1EA;', // Kenya
 	KI: '&#x1F1F0;&#x1F1EE;', // Kiribati
 	XK: '&#x1F1FD;&#x1F1F0;', // Kosovo
@@ -244,11 +244,11 @@ export const countryUnicodeFlags: UnicodeFlag = {
 	YE: '&#x1F1FE;&#x1F1EA;', // Yemen
 	ZM: '&#x1F1FF;&#x1F1F2;', // Zambia
 	ZW: '&#x1F1FF;&#x1F1FC;', // Zimbabwe,
-	AC: '&#127988;', // Ascension Island (no specific Unicode flag, using a placeholder)
-	BQ: '&#127988;', // Caribbean Netherlands (no specific Unicode flag, using a placeholder)
-	CA: '&#127988;', // Canada (seems to be using a placeholder instead of the actual flag)
-	CM: '&#127988;', // Cameroon (seems to be using a placeholder instead of the actual flag)
-	IO: '&#127988;', // British Indian Ocean Territory (no specific Unicode flag, using a placeholder)
-	KH: '&#127988;', // Cambodia (seems to be using a placeholder instead of the actual flag)
-	TA: '&#127988;' // Tristan da Cunha (no specific Unicode flag, using a placeholder)
+	AC: '&#x1F1E6;&#x1F1E8;', // Ascension Island
+	BQ: '&#x1F1E7;&#x1F1F6;', // Caribbean Netherlands
+	CA: '&#x1F1E8;&#x1F1E6;', // Canada
+	CM: '&#x1F1E8;&#x1F1F2;', // Cameroon
+	IO: '&#x1F1EE;&#x1F1F4;', // British Indian Ocean Territory
+	KH: '&#x1F1F0;&#x1F1ED;', // Cambodia
+	TA: '&#x1F1F9;&#x1F1E6;' // Tristan da Cunha
 } as const;
