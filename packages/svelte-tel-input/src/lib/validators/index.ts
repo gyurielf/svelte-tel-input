@@ -1,7 +1,7 @@
 import { parse } from '#lib/utils/helpers.js';
 import type { CountryCode } from 'libphonenumber-js';
 import type { ValidationError } from '#lib/types/index.js';
-import { resolveValidationError } from '#lib/utils/validation.js';
+import { resolveCountry, resolveValidationError } from '#lib/utils/validation.js';
 
 export interface TelValidatorOptions {
 	/** Mark the field as required — empty string becomes an error. */
@@ -61,7 +61,7 @@ export function validateTelInput(
 		isEmpty: false,
 		isPhoneValid: result.isValid,
 		phoneError: result.validationError,
-		resolvedCountry: result.countryCode ?? null,
+		resolvedCountry: resolveCountry(value, result, country ?? null),
 		currentCountry: country ?? null,
 		required,
 		allowedCountries,

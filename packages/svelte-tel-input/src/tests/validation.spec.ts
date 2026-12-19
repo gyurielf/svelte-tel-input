@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
 	isEffectivelyEmpty,
+	resolveCountry,
 	resolveValidationError,
 	type ValidationInput
 } from '../lib/utils/validation.js';
@@ -113,5 +114,65 @@ describe('resolveValidationError()', () => {
 		expect(resolveValidationError({ ...base, isPhoneValid: false, phoneError: null })).toBe(
 			'INVALID'
 		);
+	});
+});
+
+describe('resolveCountry()', () => {
+	it('uses the parsed country when there is one', () => {
+		expect(resolveCountry('+12015550123', { countryCode: 'US' }, 'HU')).toBe('US');
+	});
+
+	it('international input: a full dial-code match', () => {
+		expect(resolveCountry('+44', { countryCode: null }, 'HU')).toBe('GB');
+	});
+
+	it('international input: no country for +800', () => {
+		expect(resolveCountry('+800', { countryCode: null }, 'HU')).toBeNull();
+	});
+
+	it('international input: no country for an incomplete calling code', () => {
+		expect(resolveCountry('+3', { countryCode: null }, 'HU')).toBeNull();
+	});
+
+	it('national input: the selected country', () => {
+		expect(resolveCountry('2015550123', { countryCode: null }, 'US')).toBe('US');
+		expect(resolveCountry('2015550123', null, 'US')).toBe('US');
+	});
+});
+
+describe('resolveValidationError() with a country-less number', () => {
+	const countryless: ValidationInput = { ...base, resolvedCountry: null };
+
+	it('valid under allowedCountries → COUNTRY_NOT_ALLOWED', () => {
+		expect(resolveValidationError({ ...countryless, allowedCountries: ['HU'] })).toBe(
+			'COUNTRY_NOT_ALLOWED'
+		);
+	});
+
+	it('valid under lockCountry → COUNTRY_NOT_ALLOWED', () => {
+		expect(resolveValidationError({ ...countryless, lockCountry: true })).toBe(
+			'COUNTRY_NOT_ALLOWED'
+		);
+	});
+
+	it('valid with lockCountry but no selected country → null', () => {
+		expect(
+			resolveValidationError({ ...countryless, lockCountry: true, currentCountry: null })
+		).toBeNull();
+	});
+
+	it('valid without restrictions → null', () => {
+		expect(resolveValidationError(countryless)).toBeNull();
+	});
+
+	it('invalid under allowedCountries → its own reason', () => {
+		expect(
+			resolveValidationError({
+				...countryless,
+				isPhoneValid: false,
+				phoneError: 'TOO_SHORT',
+				allowedCountries: ['HU']
+			})
+		).toBe('TOO_SHORT');
 	});
 });

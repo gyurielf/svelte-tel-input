@@ -1606,6 +1606,61 @@ describe('TelInput Component', () => {
 
 			expect(validationError).toBe('COUNTRY_NOT_ALLOWED');
 		});
+
+		it('rejects a valid number that belongs to no country (+800), typing and blur agree', async () => {
+			const onValidityChange = vi.fn();
+			const { getByTestId } = render(TelInput, {
+				props: {
+					value: '',
+					country: 'HU',
+					options: { allowedCountries: ['HU'] },
+					onValidityChange
+				}
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			await fireUserEvent.type(input, '+80012345678');
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'COUNTRY_NOT_ALLOWED');
+
+			await fireUserEvent.tab();
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'COUNTRY_NOT_ALLOWED');
+		});
+
+		it('rejects a half-typed foreign number, typing and blur agree', async () => {
+			const onValidityChange = vi.fn();
+			const { getByTestId } = render(TelInput, {
+				props: {
+					value: '',
+					country: 'HU',
+					options: { allowedCountries: ['HU'], validateOn: 'always' },
+					onValidityChange
+				}
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			await fireUserEvent.type(input, '+4479');
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'COUNTRY_NOT_ALLOWED');
+
+			await fireUserEvent.tab();
+			expect(onValidityChange).toHaveBeenLastCalledWith(false, 'COUNTRY_NOT_ALLOWED');
+		});
+
+		it('bind:validity agrees with the shown error for +800', async () => {
+			let validity: { valid: boolean; error: ValidationError } | null = null;
+			const { getByTestId, component } = render(TelInput, {
+				props: {
+					value: '',
+					country: 'HU',
+					options: { allowedCountries: ['HU'] }
+				}
+			});
+			const input = getByTestId('tel-input') as HTMLInputElement;
+
+			await fireUserEvent.type(input, '+80012345678');
+			await tick();
+			validity = component.api.getValidity();
+			expect(validity).toEqual({ valid: false, error: 'COUNTRY_NOT_ALLOWED' });
+		});
 	});
 
 	describe('isPhoneValid in detailedValue', () => {

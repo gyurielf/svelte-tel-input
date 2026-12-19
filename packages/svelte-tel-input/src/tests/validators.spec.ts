@@ -30,6 +30,30 @@ describe('validateTelInput()', () => {
 		});
 	});
 
+	describe('numbers without a country (+800 freephone)', () => {
+		it('rejects them under allowedCountries', () => {
+			expect(
+				validateTelInput('+80012345678', { allowedCountries: ['HU'], country: 'HU' })
+			).toBe('COUNTRY_NOT_ALLOWED');
+		});
+
+		it('rejects them under lockCountry', () => {
+			expect(validateTelInput('+80012345678', { lockCountry: true, country: 'HU' })).toBe(
+				'COUNTRY_NOT_ALLOWED'
+			);
+		});
+
+		it('accepts them without restrictions', () => {
+			expect(validateTelInput('+80012345678')).toBeNull();
+		});
+
+		it('does not use the country hint as the country of a foreign number', () => {
+			expect(validateTelInput('+4479', { allowedCountries: ['HU'], country: 'HU' })).toBe(
+				'COUNTRY_NOT_ALLOWED'
+			);
+		});
+	});
+
 	describe('lockCountry', () => {
 		it('returns "COUNTRY_NOT_ALLOWED" for a number from another country', () => {
 			expect(validateTelInput('+447947123456', { lockCountry: true, country: 'HU' })).toBe(

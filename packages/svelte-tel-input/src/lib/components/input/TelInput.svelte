@@ -11,7 +11,11 @@
 		resolveValidationPolicy,
 		type ValidationEvent
 	} from '#lib/utils/validationPolicy.js';
-	import { isEffectivelyEmpty, resolveValidationError } from '#lib/utils/validation.js';
+	import {
+		isEffectivelyEmpty,
+		resolveCountry,
+		resolveValidationError
+	} from '#lib/utils/validation.js';
 	import type {
 		CountryCode,
 		TelInputOptions,
@@ -208,6 +212,12 @@
 	let _lastWrittenValue: string = value;
 	let _lastWrittenCountry: CountryCode | null | undefined = untrack(() => country);
 
+	// The country the current number belongs to (`resolveCountry`), set by every
+	// parse and cleared with the value. Blur and the live `validity` read it, so
+	// they judge the number exactly like typing did. `null` for a number with no
+	// country (`+800`) or an incomplete calling code.
+	let _resolvedCountry = $state<CountryCode | null>(null);
+
 	// When true, `handleParsePhoneNumber` and the spaces-effect will display the
 	// national (dial-code-stripped) format.  Starts as `true` when
 	// `initialFormat='national'` and is cleared the first time the user types.
@@ -304,7 +314,7 @@
 		return getValidationError(
 			false,
 			detailedValue?.isPhoneValid ?? false,
-			detailedValue?.countryCode ?? country,
+			_resolvedCountry,
 			country
 		);
 	});
@@ -371,7 +381,7 @@
 				applyValidity(
 					false,
 					detailedValue?.isPhoneValid ?? false,
-					detailedValue?.countryCode ?? country,
+					_resolvedCountry,
 					country,
 					'blur'
 				);
@@ -411,6 +421,7 @@
 				_lastWrittenValue = ''; // stamp
 				inputValue = '';
 				detailedValue = null;
+				_resolvedCountry = null;
 				onValueChange?.(value, detailedValue);
 			}
 			return;
@@ -422,6 +433,7 @@
 			value = '';
 			_lastWrittenValue = ''; // stamp
 			detailedValue = null;
+			_resolvedCountry = null;
 			prevCountry = currCountry;
 			inputValue = '';
 			countryUpdater(null);
@@ -437,6 +449,7 @@
 			value = '';
 			_lastWrittenValue = ''; // stamp
 			detailedValue = null;
+			_resolvedCountry = null;
 			inputValue = '';
 			onValueChange?.(value, detailedValue);
 			return;
@@ -504,8 +517,12 @@
 			}
 		}
 
-		const resolvedCountry =
-			detailedValue?.countryCode ?? numberHasCountry?.iso2 ?? country ?? null;
+		const resolvedCountry = resolveCountry(
+			rawInput,
+			detailedValue,
+			currCountry ?? country ?? null
+		);
+		_resolvedCountry = resolvedCountry;
 		const componentValidationError = detailedValue
 			? getValidationError(
 					false,
@@ -697,6 +714,7 @@
 		value = '';
 		_lastWrittenValue = '';
 		detailedValue = null;
+		_resolvedCountry = null;
 		prevCountry = targetCountry;
 		inputValue = '';
 		countryUpdater(targetCountry);
