@@ -18,22 +18,23 @@ jobs:
             id-token: write # to publish to npm via trusted publishing (changesets/action)
         name: Release
         runs-on: ubuntu-latest
+        timeout-minutes: 15
         steps:
             - name: Checkout Repo
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
               with:
                   # This makes Actions fetch all Git history so that Changesets can generate changelogs with the correct commits
                   fetch-depth: 0
-            - uses: pnpm/action-setup@v4
-            - name: Setup Node.js 22.x
-              uses: actions/setup-node@v4
+            - uses: pnpm/action-setup@v6
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
               with:
-                  node-version: 22.x
+                  node-version: 26.15.1
                   cache: pnpm
                   # no registry-url: npm auth uses trusted publishing (OIDC), not a token in .npmrc
 
             - name: Install dependencies
-              run: pnpm install --no-frozen-lockfile
+              run: pnpm install --frozen-lockfile
 
             - name: Package
               run: pnpm package

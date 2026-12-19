@@ -177,7 +177,12 @@ export const parsePhoneInput = (
 	asYouType.input(capped);
 	const phone = asYouType.getNumber();
 	const countryCallingCode = asYouType.getCallingCode() || phone?.countryCallingCode || null;
-	const countryCode = asYouType.getCountry() || country?.iso2 || null;
+	const libCountry = asYouType.getCountry() ?? null;
+	// International input: never attribute the number to the selected country
+	// unless the calling code actually matches it (e.g. `+800…`, a half-typed `+44…`).
+	const countryCode = capped.startsWith('+')
+		? (libCountry ?? (country && countryCallingCode === country.dialCode ? country.iso2 : null))
+		: (libCountry ?? country?.iso2 ?? null);
 	const formatInternational = phone?.formatInternational() || null;
 	const formatNational = phone?.formatNational() || null;
 	const nationalNumber = phone?.nationalNumber || null;

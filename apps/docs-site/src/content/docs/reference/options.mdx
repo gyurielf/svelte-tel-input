@@ -22,7 +22,7 @@ The `options` prop accepts a `TelInputOptions` object. All fields are optional â
 | `autoPlaceholder` | `boolean` | `true` | Generates a country-specific placeholder. E.g. for `US`: `+1 201 555 0123`. Overridden by the `placeholder` prop. Use the [`placeholderFormat`](/reference/props/#placeholderformat) prop to control whether the placeholder includes the dial code. |
 | `spaces` | `boolean` | `true` | When `true`, the input displays `detailedValue.formattedNumber` (spaces-only format, e.g. `215 456 7890`). When `false`, shows raw digits without any separators. |
 | `validateOn` | `'eager' \| 'blur' \| 'submit' \| 'always' \| 'input' \| ValidationTiming` | `'eager'` | When validation results are shown. See below. |
-| `allowedCountries` | `CountryCode[]` | `undefined` | Restrict to a set of countries. Numbers from other countries are marked invalid with `'COUNTRY_NOT_ALLOWED'`. |
+| `allowedCountries` | `CountryCode[]` | `undefined` | Restrict to a set of countries. Numbers from other countries are marked invalid with `'COUNTRY_NOT_ALLOWED'`. Valid numbers that belong to no country (e.g. `+800` international freephone) are also rejected while a restriction is active. |
 | `lockCountry` | `boolean` | `false` | Prevent the country from changing when the user types a different dial code. |
 | `nativeValidation` | `boolean \| (error) => string` | `false` | Take part in the browser's constraint validation, so a native form submit is blocked while the number is invalid. See [Native validation](#native-validation). |
 

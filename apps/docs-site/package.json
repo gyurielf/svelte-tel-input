@@ -23,7 +23,7 @@
 		"typescript": "^6.0.3"
 	},
 	"devDependencies": {
-		"@playwright/test": "^1.65.2",
+		"@playwright/test": "^1.66.1",
 		"schema-dts": "^2.1.0",
 		"tailwind-merge": "^3.7.3"
 	}

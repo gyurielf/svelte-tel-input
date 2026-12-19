@@ -11,6 +11,11 @@
 		resolveValidationPolicy,
 		type ValidationEvent
 	} from '#lib/utils/validationPolicy.js';
+	import {
+		isEffectivelyEmpty,
+		resolveCountry,
+		resolveValidationError
+	} from '#lib/utils/validation.js';
 	import type {
 		CountryCode,
 		TelInputOptions,
@@ -207,6 +212,12 @@
 	let _lastWrittenValue: string = value;
 	let _lastWrittenCountry: CountryCode | null | undefined = untrack(() => country);
 
+	// The country the current number belongs to (`resolveCountry`), set by every
+	// parse and cleared with the value. Blur and the live `validity` read it, so
+	// they judge the number exactly like typing did. `null` for a number with no
+	// country (`+800`) or an incomplete calling code.
+	let _resolvedCountry = $state<CountryCode | null>(null);
+
 	// When true, `handleParsePhoneNumber` and the spaces-effect will display the
 	// national (dial-code-stripped) format.  Starts as `true` when
 	// `initialFormat='national'` and is cleared the first time the user types.
@@ -253,26 +264,18 @@
 		parseValid: boolean,
 		resolvedCountry: CountryCode | null | undefined,
 		currentCountry: CountryCode | null | undefined = country
-	): ValidationError => {
-		if (isEmpty) return required ? 'REQUIRED' : null;
-
-		if (
-			combinedOptions.lockCountry &&
-			currentCountry != null &&
-			resolvedCountry != null &&
-			resolvedCountry !== currentCountry
-		) {
-			return 'COUNTRY_NOT_ALLOWED';
-		}
-
-		const allowed = combinedOptions.allowedCountries;
-		if (allowed?.length && resolvedCountry != null && !allowed.includes(resolvedCountry)) {
-			return 'COUNTRY_NOT_ALLOWED';
-		}
-		if (parseValid) return null;
-		// Use the granular error from detailedValue when available
-		return detailedValue?.validationError ?? 'INVALID';
-	};
+	): ValidationError =>
+		resolveValidationError({
+			isEmpty,
+			isPhoneValid: parseValid,
+			// The granular reason from detailedValue, when available.
+			phoneError: detailedValue?.validationError ?? null,
+			resolvedCountry,
+			currentCountry,
+			required,
+			allowedCountries: combinedOptions.allowedCountries,
+			lockCountry: combinedOptions.lockCountry
+		});
 
 	const applyValidity = (
 		isEmpty: boolean,
@@ -307,11 +310,11 @@
 
 	// The live result, whatever `validateOn` says (the "truth" layer).
 	const liveError = $derived.by((): ValidationError => {
-		if (!/[0-9+]/.test(inputValue)) return getValidationError(true, false, country);
+		if (isEffectivelyEmpty(inputValue)) return getValidationError(true, false, country);
 		return getValidationError(
 			false,
 			detailedValue?.isPhoneValid ?? false,
-			detailedValue?.countryCode ?? country,
+			_resolvedCountry,
 			country
 		);
 	});
@@ -378,7 +381,7 @@
 				applyValidity(
 					false,
 					detailedValue?.isPhoneValid ?? false,
-					detailedValue?.countryCode ?? country,
+					_resolvedCountry,
 					country,
 					'blur'
 				);
@@ -418,6 +421,7 @@
 				_lastWrittenValue = ''; // stamp
 				inputValue = '';
 				detailedValue = null;
+				_resolvedCountry = null;
 				onValueChange?.(value, detailedValue);
 			}
 			return;
@@ -429,6 +433,7 @@
 			value = '';
 			_lastWrittenValue = ''; // stamp
 			detailedValue = null;
+			_resolvedCountry = null;
 			prevCountry = currCountry;
 			inputValue = '';
 			countryUpdater(null);
@@ -438,12 +443,13 @@
 		}
 
 		// Treat input with no digits and no '+' as empty (e.g. "", whitespace-only, letters-only)
-		const isEffectivelyEmpty = !/[0-9+]/.test(rawInput);
-		if (isEffectivelyEmpty) {
+		const isEmptyInput = isEffectivelyEmpty(rawInput);
+		if (isEmptyInput) {
 			applyValidity(true, false, country, country, event);
 			value = '';
 			_lastWrittenValue = ''; // stamp
 			detailedValue = null;
+			_resolvedCountry = null;
 			inputValue = '';
 			onValueChange?.(value, detailedValue);
 			return;
@@ -511,8 +517,12 @@
 			}
 		}
 
-		const resolvedCountry =
-			detailedValue?.countryCode ?? numberHasCountry?.iso2 ?? country ?? null;
+		const resolvedCountry = resolveCountry(
+			rawInput,
+			detailedValue,
+			currCountry ?? country ?? null
+		);
+		_resolvedCountry = resolvedCountry;
 		const componentValidationError = detailedValue
 			? getValidationError(
 					false,
@@ -704,6 +714,7 @@
 		value = '';
 		_lastWrittenValue = '';
 		detailedValue = null;
+		_resolvedCountry = null;
 		prevCountry = targetCountry;
 		inputValue = '';
 		countryUpdater(targetCountry);

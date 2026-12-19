@@ -192,3 +192,27 @@ describe('splitExtension()', () => {
 		}
 	);
 });
+
+describe('countryCode resolution', () => {
+	it('does not attribute a country-less international number to the selected country', () => {
+		const result = parse('+80012345678', 'HU');
+		expect(result.isValid).toBe(true);
+		expect(result.countryCode).toBeNull();
+	});
+
+	it('does not attribute a half-typed foreign number to the selected country', () => {
+		expect(parse('+44', 'HU').countryCode).toBeNull();
+	});
+
+	it('keeps the selected country when the calling code matches it', () => {
+		expect(parse('+3620', 'HU').countryCode).toBe('HU');
+	});
+
+	it('national input still uses the selected country', () => {
+		expect(parse('2015550123', 'US').countryCode).toBe('US');
+	});
+
+	it("libphonenumber's answer wins over the selected country", () => {
+		expect(parse('+12015550123', 'CA').countryCode).toBe('US');
+	});
+});

@@ -1,6 +1,7 @@
 import { parse } from '#lib/utils/helpers.js';
 import type { CountryCode } from 'libphonenumber-js';
 import type { ValidationError } from '#lib/types/index.js';
+import { resolveCountry, resolveValidationError } from '#lib/utils/validation.js';
 
 export interface TelValidatorOptions {
 	/** Mark the field as required — empty string becomes an error. */
@@ -9,6 +10,8 @@ export interface TelValidatorOptions {
 	allowedCountries?: CountryCode[];
 	/** Country hint used when parsing numbers without a leading `+`. */
 	country?: CountryCode | null;
+	/** Reject numbers whose country differs from `country` (mirrors the component's `lockCountry` option). */
+	lockCountry?: boolean;
 }
 
 /**
@@ -45,22 +48,23 @@ export function validateTelInput(
 	value: string,
 	options: TelValidatorOptions = {}
 ): ValidationError {
-	const { required = false, allowedCountries, country } = options;
+	const { required = false, allowedCountries, country, lockCountry = false } = options;
 
-	if (!value) return required ? 'REQUIRED' : null;
+	// Whitespace-only counts as empty. Letters-only input stays INVALID: the
+	// component never submits it, so on a server it is garbage, not "empty".
+	if (!value || !value.trim()) return required ? 'REQUIRED' : null;
 
 	const result = parse(value, country ?? null);
 
-	if (!result.isValid) return result.validationError ?? 'INVALID';
-
-	if (
-		allowedCountries &&
-		allowedCountries.length &&
-		result.countryCode != null &&
-		!allowedCountries.includes(result.countryCode)
-	) {
-		return 'COUNTRY_NOT_ALLOWED';
-	}
-
-	return null;
+	// Same rules, same order as <TelInput>: country restrictions before validity.
+	return resolveValidationError({
+		isEmpty: false,
+		isPhoneValid: result.isValid,
+		phoneError: result.validationError,
+		resolvedCountry: resolveCountry(value, result, country ?? null),
+		currentCountry: country ?? null,
+		required,
+		allowedCountries,
+		lockCountry
+	});
 }
